@@ -1,0 +1,112 @@
+`AXI_SEQUENCE_BEGIN(axi_exclusive_access_seq,axi_base_sequence)
+  task body();
+    item_t r,w;
+    addr_t a,b;
+    int s;
+    after_reset(); a=addr_t'('h7400); b=addr_t'('h7500); s=(FULL_SIZE>5)?5:FULL_SIZE;
+    transact(make_item(1,a,0,4,s));
+    r=make_item(0,a,id_t'(1),4,s); r.lock=1; r.cache=2; r.prot=3; r.region=5;
+    if(!cfg.slave_cfg.exclusive_enable) begin transact(r,AXI_OKAY); return; end
+    w=make_item(1,a,id_t'(1),4,s,AXI_INCR,8'hde); w.lock=1; w.cache=2; w.prot=3; w.region=5;
+    transact(r,AXI_EXOKAY); transact(w,AXI_EXOKAY);
+    transact(make_item(0,a,0,4,s));
+    r=make_item(0,a,id_t'(1),4,s); r.lock=1;
+    transact(r,AXI_EXOKAY);
+    transact(make_item(1,a,id_t'(0),1,s,AXI_INCR,8'h7b)); // invalidates reserved interval
+    w=make_item(1,a,id_t'(1),4,s,AXI_INCR,8'hff); w.lock=1;
+    transact(w,AXI_OKAY); transact(make_item(0,a,0,4,s));
+    r=make_item(0,a,id_t'(1),1,s); r.lock=1; transact(r,AXI_EXOKAY);
+    w=make_item(1,a,id_t'(0),1,s,AXI_INCR,8'hf0); w.lock=1;
+    transact(w,AXI_OKAY); // no matching monitor under that ID; preserve bytes
+    r=make_item(0,b,id_t'(1),1,s); r.lock=1; transact(r,AXI_EXOKAY); // replaces ID reservation
+    w=make_item(1,a,id_t'(1),1,s,AXI_INCR,8'hfa); w.lock=1;
+    transact(w,AXI_OKAY); transact(make_item(0,a,0,4,s));
+    round_trip(make_item(1,b,0,3,s));
+  endtask
+endclass
+
+`AXI_SEQUENCE_BEGIN(axi_error_response_seq,axi_base_sequence)
+  task body();
+    item_t t,rsp;
+    addr_t fault,below;
+    after_reset(); fault=addr_t'('h7800); below=addr_t'('h7800-LANES);
+    round_trip(make_item(1,below,0,1));
+    round_trip(make_item(1,fault,0,2,FULL_SIZE,AXI_INCR,8'h87));
+    cfg.slave_cfg.error_base=fault; cfg.slave_cfg.error_size=LANES;
+    cfg.slave_cfg.error_response=AXI_SLVERR; cfg.slave_cfg.error_enable=1;
+    transact(make_item(1,below,0,3,FULL_SIZE,AXI_INCR,8'h13),AXI_SLVERR);
+    t=make_item(0,below,0,3); submit(t); take(rsp);
+    if(rsp.aborted || rsp.rlast_error || rsp.resp.size()!=3 || rsp.resp[0]!==AXI_OKAY ||
+       rsp.resp[1]!==AXI_SLVERR || rsp.resp[2]!==AXI_OKAY)
+      `uvm_error("AXI_TEST_RSP","Mixed-error read must return OKAY/SLVERR/OKAY and all beats")
+    cfg.slave_cfg.error_enable=0;
+    transact(make_item(0,below,0,3)); // failed write did not modify any byte
+    if(ADDR_WIDTH>=17) begin
+      transact(make_item(1,addr_t'('h10000),0,4),AXI_DECERR);
+      transact(make_item(0,addr_t'('h10000),0,4),AXI_DECERR);
+    end
+  endtask
+endclass
+
+function automatic int axi_negative_index(string scenario);
+  case(scenario)
+    "4k":return 0; "reserved":return 1; "wrap_len":return 2; "wrap_align":return 3;
+    "oversize":return 4; "bad_len":return 5; "cache":return 6; "strobe":return 7;
+    "early_wlast":return 8; "missing_wlast":return 9; "early_rlast":return 10; "missing_rlast":return 11;
+    "early_b":return 12; "early_r":return 13; "bad_bid":return 14; "bad_rid":return 15;
+    "duplicate_b":return 16; "unexpected_b":return 17; "wunstable":return 18; "missing_b":return 19;
+    "normal_exokay":return 20;
+    default:return -1;
+  endcase
+endfunction
+function automatic string axi_negative_report(string scenario);
+  case(scenario)
+    "4k","reserved","bad_len":return "AXI_P_AW_GEOM";
+    "wrap_len","wrap_align","oversize":return "AXI_P_AR_GEOM";
+    "cache":return "AXI_P_AW_CACHE";
+    "strobe":return "AXI_P_WSTRB";
+    "early_wlast","missing_wlast":return "AXI_P_WLAST";
+    "early_rlast","missing_rlast":return "AXI_P_RLAST";
+    "early_b","bad_bid","duplicate_b","unexpected_b":return "AXI_P_B_UNEXPECTED";
+    "early_r","bad_rid":return "AXI_P_R_UNEXPECTED";
+    "wunstable":return "AXI_P_W_HOLD";
+    "missing_b":return "AXI_P_MISSING";
+    "normal_exokay":return "AXI_P_EXOKAY";
+    default:return "";
+  endcase
+endfunction
+
+`AXI_SEQUENCE_BEGIN(axi_negative_seq,axi_base_sequence)
+  string scenario="";
+  task body();
+    item_t t;
+    after_reset(); tick(4);
+    cfg.master_cfg.inject=scenario; cfg.slave_cfg.inject=scenario;
+    case(scenario)
+      "4k": t=make_item(1,addr_t'('h1000-LANES),0,2);
+      "reserved": begin t=make_item(1,addr_t'('h800)); t.burst=AXI_BURST_RESERVED; end
+      "wrap_len": t=make_item(0,addr_t'('h800),0,3,FULL_SIZE,AXI_WRAP);
+      "wrap_align": t=make_item(0,addr_t'('h801),0,4,(FULL_SIZE>0)?FULL_SIZE:1,AXI_WRAP);
+      "oversize": t=make_item(0,addr_t'('h800),0,1,(FULL_SIZE<7)?FULL_SIZE+1:FULL_SIZE,AXI_BURST_RESERVED);
+      "bad_len": t=make_item(1,addr_t'('h800),0,17,FULL_SIZE,AXI_FIXED);
+      "cache": begin t=make_item(1,addr_t'('h800)); t.cache=4'h4; end
+      "strobe": begin t=make_item(1,addr_t'('h800),0,1,0); t.strb[0]='1; end
+      "early_wlast","missing_wlast": t=make_item(1,addr_t'('h800),0,4);
+      "early_rlast","missing_rlast": t=make_item(0,addr_t'('h800),0,4);
+      "early_b": begin cfg.slave_cfg.hold_w=1; t=make_item(1,addr_t'('h800)); end
+      "early_r": begin cfg.slave_cfg.hold_ar=1; t=make_item(0,addr_t'('h800)); end
+      "wunstable": begin cfg.slave_cfg.hold_w=1; t=make_item(1,addr_t'('h800)); end
+      "bad_rid","normal_exokay": t=make_item(0,addr_t'('h800));
+      "bad_bid","duplicate_b","missing_b": t=make_item(1,addr_t'('h800));
+      "unexpected_b": t=null;
+      default: `uvm_fatal("AXI_NEG_CASE",{"Unknown scenario: ",scenario})
+    endcase
+    tick(3);
+    if(t!=null) submit(t,1);
+    tick(45);
+    cfg.master_cfg.inject=""; cfg.slave_cfg.inject="";
+    pulse_reset();
+    cfg.slave_cfg.hold_w=0; cfg.slave_cfg.hold_ar=0;
+    tick(5);
+  endtask
+endclass

@@ -1,0 +1,250 @@
+class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
+  typedef axi_seq_item #(`AXI_VIP_ARGS) item_t;
+  typedef axi_util #(`AXI_VIP_ARGS) util_t;
+  typedef util_t::id_t id_t;
+  typedef item_t item_q_t[$];
+  localparam int LANES=DATA_WIDTH/8;
+  mailbox #(item_t) write_in=new(), aw_cmd=new(), w_cmd=new(), ar_cmd=new();
+  protected item_q_t pending_writes[id_t], pending_reads[id_t];
+  protected int r_index[id_t];
+  protected bit w_finished[longint unsigned];
+  protected item_t live[longint unsigned];
+  protected longint unsigned serial;
+  protected int unsigned write_credits_used, read_credits_used;
+  uvm_analysis_port #(item_t) ap_intent;
+  `uvm_component_param_utils(axi_master_driver #(`AXI_VIP_ARGS))
+  function new(string name, uvm_component parent);
+    super.new(name,parent); ap_intent=new("ap_intent",this);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    fork dispatch(); wire_epochs(); join
+  endtask
+  protected task wire_epochs();
+    drive_idle();
+    forever begin
+      wait(vif.ARESETn === 1'b1);
+      fork
+        aw_loop(); w_loop(); b_loop(); ar_loop(); r_loop(); admit_writes();
+        begin wait(vif.ARESETn !== 1'b1); end
+      join_any
+      disable fork;
+      drive_idle();
+      flush_epoch();
+    end
+  endtask
+  protected task drive_idle();
+    vif.AWVALID<=0; vif.WVALID<=0; vif.ARVALID<=0;
+    vif.BREADY<=0; vif.RREADY<=0; vif.WLAST<=0;
+  endtask
+  protected task dispatch();
+    item_t req,tr,intent;
+    forever begin
+      seq_item_port.get_next_item(req);
+      if (!$cast(tr,req.clone())) `uvm_fatal("AXI_CLONE","Unexpected sequence item type")
+      tr.set_id_info(req);
+      tr.ticket=++serial;
+      // UVM acceptance = a private copy is queued, not a wire handshake.
+      if (vif.ARESETn === 1'b1) begin
+        live[tr.ticket]=tr;
+        if (!$cast(intent,tr.clone())) `uvm_fatal("AXI_CLONE","Intent clone failed")
+        ap_intent.write(intent);
+        if (tr.is_write) void'(write_in.try_put(tr));
+        else             void'(ar_cmd.try_put(tr));
+        seq_item_port.item_done();
+      end else begin
+        seq_item_port.item_done();
+        abort_item(tr);
+      end
+    end
+  endtask
+  protected task abort_item(item_t request);
+    item_t rsp;
+    rsp=item_t::type_id::create("reset_abort"); rsp.copy(request); rsp.set_id_info(request);
+    rsp.aborted=1; rsp.resp.delete(); rsp.resp_user.delete();
+    seq_item_port.put_response(rsp);
+  endtask
+  protected task flush_epoch();
+    item_t unused;
+    while(write_in.try_get(unused)) begin end
+    while(aw_cmd.try_get(unused)) begin end
+    while(w_cmd.try_get(unused)) begin end
+    while(ar_cmd.try_get(unused)) begin end
+    pending_writes.delete(); pending_reads.delete(); r_index.delete(); w_finished.delete();
+    write_credits_used=0; read_credits_used=0;
+    foreach(live[key]) abort_item(live[key]);
+    live.delete();
+  endtask
+  protected task admit_writes();
+    item_t tr;
+    forever begin
+      write_in.get(tr);
+      wait(write_credits_used < cfg.max_outstanding_writes);
+      write_credits_used++;
+      void'(aw_cmd.try_put(tr)); void'(w_cmd.try_put(tr));
+    end
+  endtask
+  protected task aw_loop();
+    item_t tr=null;
+    int unsigned gap=0;
+    bit sending=0;
+    forever begin
+      @(vif.mon_cb);
+      if (vif.mon_cb.ARESETn !== 1'b1) continue;
+      if (sending) begin
+        if (vif.mon_cb.AWREADY !== 1'b1) begin tr.addr_wait_cycles++; continue; end
+        tr.addr_cycle=vif.mon_cb.cycle_no;
+        pending_writes[tr.id].push_back(tr);
+        tr=null; sending=0;
+      end
+      if (tr==null && aw_cmd.try_get(tr)) gap=cfg.valid_delay(tr.aw_valid_delay);
+      if (tr==null || gap!=0) begin
+        vif.AWVALID<=0;
+        if (gap!=0) gap--;
+      end else begin
+        vif.AWID<=tr.id; vif.AWADDR<=tr.addr; vif.AWLEN<=tr.len; vif.AWSIZE<=tr.size;
+        vif.AWBURST<=tr.burst; vif.AWLOCK<=tr.lock; vif.AWCACHE<=tr.cache; vif.AWPROT<=tr.prot;
+        vif.AWQOS<=tr.qos; vif.AWREGION<=tr.region; vif.AWUSER<=(USER_WIDTH==0)?'0:tr.addr_user;
+        vif.AWVALID<=1; sending=1;
+      end
+    end
+  endtask
+  protected task w_loop();
+    item_t tr=null;
+    int unsigned gap=0;
+    int beat=0;
+    int beat_with_gap=-1;
+    longint unsigned gap_ticket=0;
+    bit sending=0, flipped=0;
+    logic last_bit;
+    forever begin
+      @(vif.mon_cb);
+      if (vif.mon_cb.ARESETn !== 1'b1) continue;
+      if (sending) begin
+        if (vif.mon_cb.WREADY !== 1'b1) begin
+          tr.data_wait_cycles++;
+          if (cfg.inject=="wunstable" && !flipped) begin
+            vif.WDATA<=vif.mon_cb.WDATA ^ 1; flipped=1;
+          end
+          continue;
+        end
+        if (beat==0) tr.first_data_cycle=vif.mon_cb.cycle_no;
+        beat++; sending=0;
+        if (beat==tr.beats()) begin w_finished[tr.ticket]=1; tr=null; end
+      end
+      if (tr==null && w_cmd.try_get(tr)) begin
+        beat=0;
+        if (tr.data.size()!=tr.beats() || tr.strb.size()!=tr.beats() || tr.data_user.size()!=tr.beats())
+          `uvm_fatal("AXI_ARRAY","Call alloc_write() and initialize every beat before sending")
+      end
+      if (tr!=null && !sending) begin
+        // Compute a beat's gap only when it first becomes eligible.
+        if (beat!=beat_with_gap || tr.ticket!=gap_ticket) begin
+          gap=cfg.valid_delay((beat<tr.w_valid_delay.size())?tr.w_valid_delay[beat]:0);
+          beat_with_gap=beat; gap_ticket=tr.ticket;
+        end
+      end
+      if (tr==null || gap!=0) begin
+        vif.WVALID<=0; vif.WLAST<=0;
+        if (gap!=0) gap--;
+      end else begin
+        last_bit=(beat==tr.beats()-1);
+        if (cfg.inject=="early_wlast" && beat==0) last_bit=1;
+        if (cfg.inject=="missing_wlast") last_bit=0;
+        vif.WDATA<=tr.data[beat]; vif.WSTRB<=tr.strb[beat]; vif.WLAST<=last_bit;
+        vif.WUSER<=(USER_WIDTH==0)?'0:tr.data_user[beat];
+        vif.WVALID<=1; sending=1;
+      end
+    end
+  endtask
+  protected task b_loop();
+    item_t tr,rsp;
+    id_t id;
+    int unsigned stalls=0;
+    forever begin
+      @(vif.mon_cb);
+      if (vif.mon_cb.ARESETn !== 1'b1) continue;
+      vif.BREADY<=cfg.ready(cfg.hold_b,cfg.bready_probability) &&
+                  (!cfg.bready_after_valid || vif.mon_cb.BVALID===1'b1);
+      if (vif.mon_cb.BVALID !== 1'b1) continue;
+      if (vif.mon_cb.BREADY !== 1'b1) begin stalls++; continue; end
+      id=vif.mon_cb.BID;
+      // Unmatched wire responses belong to the independent protocol checker.
+      if (!$isunknown(id) && pending_writes.exists(id) && pending_writes[id].size()!=0) begin
+        tr=pending_writes[id][0];
+        if (w_finished.exists(tr.ticket)) begin
+          void'(pending_writes[id].pop_front()); w_finished.delete(tr.ticket);
+          if (pending_writes[id].size()==0) pending_writes.delete(id);
+          rsp=item_t::type_id::create("write_rsp"); rsp.copy(tr); rsp.set_id_info(tr);
+          rsp.resp=new[1]; rsp.resp[0]=vif.mon_cb.BRESP;
+          rsp.resp_user=new[1]; rsp.resp_user[0]=(USER_WIDTH==0)?'0:vif.mon_cb.BUSER;
+          rsp.resp_wait_cycles=stalls; rsp.end_cycle=vif.mon_cb.cycle_no;
+          live.delete(tr.ticket); write_credits_used--;
+          seq_item_port.put_response(rsp);
+        end
+      end
+      stalls=0;
+    end
+  endtask
+  protected task ar_loop();
+    item_t tr=null;
+    int unsigned gap=0;
+    bit sending=0;
+    forever begin
+      @(vif.mon_cb);
+      if (vif.mon_cb.ARESETn !== 1'b1) continue;
+      if (sending) begin
+        if (vif.mon_cb.ARREADY !== 1'b1) begin tr.addr_wait_cycles++; continue; end
+        tr.addr_cycle=vif.mon_cb.cycle_no; tr.alloc_read(); pending_reads[tr.id].push_back(tr);
+        tr=null; sending=0;
+      end
+      if (tr==null && read_credits_used < cfg.max_outstanding_reads && ar_cmd.try_get(tr)) begin
+        gap=cfg.valid_delay(tr.ar_valid_delay); read_credits_used++;
+      end
+      if (tr==null || gap!=0) begin
+        vif.ARVALID<=0;
+        if (gap!=0) gap--;
+      end else begin
+        vif.ARID<=tr.id; vif.ARADDR<=tr.addr; vif.ARLEN<=tr.len; vif.ARSIZE<=tr.size;
+        vif.ARBURST<=tr.burst; vif.ARLOCK<=tr.lock; vif.ARCACHE<=tr.cache; vif.ARPROT<=tr.prot;
+        vif.ARQOS<=tr.qos; vif.ARREGION<=tr.region; vif.ARUSER<=(USER_WIDTH==0)?'0:tr.addr_user;
+        vif.ARVALID<=1; sending=1;
+      end
+    end
+  endtask
+  protected task r_loop();
+    item_t tr,rsp;
+    id_t id;
+    int i;
+    int unsigned stalls=0;
+    forever begin
+      @(vif.mon_cb);
+      if (vif.mon_cb.ARESETn !== 1'b1) continue;
+      vif.RREADY<=cfg.ready(cfg.hold_r,cfg.rready_probability) &&
+                  (!cfg.rready_after_valid || vif.mon_cb.RVALID===1'b1);
+      if (vif.mon_cb.RVALID !== 1'b1) continue;
+      if (vif.mon_cb.RREADY !== 1'b1) begin stalls++; continue; end
+      id=vif.mon_cb.RID;
+      if (!$isunknown(id) && pending_reads.exists(id) && pending_reads[id].size()!=0) begin
+        tr=pending_reads[id][0]; i=r_index.exists(id)?r_index[id]:0;
+        if (i<tr.beats()) begin
+          tr.data[i]=vif.mon_cb.RDATA; tr.resp[i]=vif.mon_cb.RRESP;
+          tr.resp_user[i]=(USER_WIDTH==0)?'0:vif.mon_cb.RUSER;
+          tr.last_seen[i]=vif.mon_cb.RLAST; tr.beat_cycles[i]=vif.mon_cb.cycle_no;
+          tr.beat_stalls[i]=stalls;
+        end
+        tr.resp_wait_cycles+=stalls; r_index[id]=i+1;
+        if (vif.mon_cb.RLAST===1'b1) begin
+          tr.rlast_error=(i!=tr.beats()-1);
+          tr.end_cycle=vif.mon_cb.cycle_no;
+          rsp=item_t::type_id::create("read_rsp"); rsp.copy(tr); rsp.set_id_info(tr);
+          void'(pending_reads[id].pop_front()); r_index.delete(id);
+          if (pending_reads[id].size()==0) pending_reads.delete(id);
+          live.delete(tr.ticket); read_credits_used--;
+          seq_item_port.put_response(rsp);
+        end
+      end
+      stalls=0;
+    end
+  endtask
+endclass

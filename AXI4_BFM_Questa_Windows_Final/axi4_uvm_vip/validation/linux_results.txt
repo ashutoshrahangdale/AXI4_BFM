@@ -1,0 +1,104 @@
+AXI4 FULL VIP — OBSERVED VALIDATION RECORD (Linux sandbox)
+QuestaSim/VCS unavailable; no vendor simulator results and no UCDB are claimed.
+
+Accellera UVM 1.2 tag UVM_1_2_RELEASE at 71f30a7473118b3cea582d7673c3af8e161fce71; UVM_NO_DPI.
+Semantic analysis: pyslang 12.2.0, no errors in seven profiles.
+Runtime: Linux Verilator development build 4e853d8 (5.49 banner), timing/SVA enabled; two-state.
+The executable was built from filelist.f as supplied, plus UVM 1.2 source, at 32/32/4/4.
+SystemVerilog class covergroups were not measured by this simulator; gate counters below are procedural.
+
+Positive loopback: run /path/to/Vtop +verilator+seed+<seed> +UVM_TESTNAME=<test>
+  The noexclusive variant is axi_error_test with +AXI_NO_EXCLUSIVE.
+  Results below read from actual simulator logs:
+axi_directed_test seed=11: AXI_RESULT PASS
+  W done=88 aborted=0 R done=100 aborted=0 compared bytes=2883 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=4/4 distinct W/R=4/4 B/R overtakes=0/0 R interleaves=0 duplex AWAR/WR/BR=16/13/16, stalled LAST W/R=0/0
+  AW-first/same/W-first=1/86/1 resets=1 stall cycles AW/W/B/AR/R='{'h0, 'h0, 'h0, 'h0, 'h0}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_error_noexclusive seed=11: AXI_RESULT PASS
+  W done=5 aborted=0 R done=6 aborted=0 compared bytes=48 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=1/1 distinct W/R=1/1 B/R overtakes=0/0 R interleaves=0 duplex AWAR/WR/BR=0/0/0, stalled LAST W/R=0/0
+  AW-first/same/W-first=0/5/0 resets=1 stall cycles AW/W/B/AR/R='{'h0, 'h0, 'h0, 'h0, 'h0}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_error_test seed=11: AXI_RESULT PASS
+  W done=11 aborted=0 R done=13 aborted=0 compared bytes=132 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=1/1 distinct W/R=1/1 B/R overtakes=0/0 R interleaves=0 duplex AWAR/WR/BR=0/0/0, stalled LAST W/R=0/0
+  AW-first/same/W-first=0/11/0 resets=1 stall cycles AW/W/B/AR/R='{'h0, 'h0, 'h0, 'h0, 'h0}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_protocol_test seed=11: AXI_RESULT PASS
+  W done=34 aborted=0 R done=43 aborted=0 compared bytes=1848 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=15/15 distinct W/R=15/15 B/R overtakes=3/3 R interleaves=323 duplex AWAR/WR/BR=13/112/17, stalled LAST W/R=6/3
+  AW-first/same/W-first=26/8/0 resets=1 stall cycles AW/W/B/AR/R='{'h19, 'h4e, 'h16, 'h1a, 'h3f}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_random_test seed=101: AXI_RESULT PASS
+  W done=109 aborted=0 R done=113 aborted=0 compared bytes=31243 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=16/16 distinct W/R=10/10 B/R overtakes=2/33 R interleaves=9430 duplex AWAR/WR/BR=33/3537/32, stalled LAST W/R=36/32
+  AW-first/same/W-first=103/2/4 resets=1 stall cycles AW/W/B/AR/R='{'h1c, 'h1128, 'h16, 'h1a, 'h121c}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_random_test seed=11: AXI_RESULT PASS
+  W done=93 aborted=0 R done=129 aborted=0 compared bytes=34114 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=16/16 distinct W/R=11/12 B/R overtakes=2/46 R interleaves=10279 duplex AWAR/WR/BR=33/3858/36, stalled LAST W/R=23/24
+  AW-first/same/W-first=91/2/0 resets=1 stall cycles AW/W/B/AR/R='{'h1a, 'hefd, 'h12, 'h24, 'h121a}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_random_test seed=37: AXI_RESULT PASS
+  W done=94 aborted=0 R done=128 aborted=0 compared bytes=36425 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=16/16 distinct W/R=12/12 B/R overtakes=0/44 R interleaves=10076 duplex AWAR/WR/BR=19/3917/31, stalled LAST W/R=23/26
+  AW-first/same/W-first=89/1/4 resets=1 stall cycles AW/W/B/AR/R='{'h19, 'h1027, 'h18, 'h15, 'h12b3}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_reset_test seed=11: AXI_RESULT PASS
+  W done=7 aborted=6 R done=7 aborted=5 compared bytes=28 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=4/4 distinct W/R=4/4 B/R overtakes=0/0 R interleaves=0 duplex AWAR/WR/BR=4/0/0, stalled LAST W/R=0/0
+  AW-first/same/W-first=0/12/0 resets=8 stall cycles AW/W/B/AR/R='{'h1, 'h0, 'h16, 'h1, 'h15}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_smoke_test seed=11: AXI_RESULT PASS
+  W done=1 aborted=0 R done=1 aborted=0 compared bytes=4 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=1/1 distinct W/R=1/1 B/R overtakes=0/0 R interleaves=0 duplex AWAR/WR/BR=0/0/0, stalled LAST W/R=0/0
+  AW-first/same/W-first=0/1/0 resets=1 stall cycles AW/W/B/AR/R='{'h0, 'h0, 'h0, 'h0, 'h0}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_stress_test seed=101: AXI_RESULT PASS
+  W done=320 aborted=0 R done=370 aborted=0 compared bytes=100893 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=8/10 distinct W/R=8/10 B/R overtakes=8/130 R interleaves=37230 duplex AWAR/WR/BR=30/13711/125, stalled LAST W/R=75/82
+  AW-first/same/W-first=315/1/4 resets=1 stall cycles AW/W/B/AR/R='{'h52, 'h2c78, 'h4a, 'h62, 'h394d}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_stress_test seed=11: AXI_RESULT PASS
+  W done=320 aborted=0 R done=370 aborted=0 compared bytes=95341 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=8/10 distinct W/R=8/10 B/R overtakes=10/162 R interleaves=34530 duplex AWAR/WR/BR=31/12680/131, stalled LAST W/R=79/95
+  AW-first/same/W-first=315/3/2 resets=1 stall cycles AW/W/B/AR/R='{'h4e, 'h3087, 'h60, 'h65, 'h34bb}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+axi_stress_test seed=37: AXI_RESULT PASS
+  W done=320 aborted=0 R done=370 aborted=0 compared bytes=98963 unknown/conflict bytes=0 errors data=0 response=0 tracking=0 intent=0
+  peaks W/R=8/10 distinct W/R=8/10 B/R overtakes=11/147 R interleaves=34756 duplex AWAR/WR/BR=31/12871/98, stalled LAST W/R=82/104
+  AW-first/same/W-first=315/3/2 resets=1 stall cycles AW/W/B/AR/R='{'h5a, 'h3074, 'h43, 'h5b, 'h3742}
+  AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)
+
+Negative loopback: +UVM_TESTNAME=axi_negative_test +AXI_NEG=<case>, all seed 11.
+4k                 PASS exactly one AXI_P_AW_GEOM
+bad_bid            PASS exactly one AXI_P_B_UNEXPECTED
+bad_len            PASS exactly one AXI_P_AW_GEOM
+bad_rid            PASS exactly one AXI_P_R_UNEXPECTED
+cache              PASS exactly one AXI_P_AW_CACHE
+duplicate_b        PASS exactly one AXI_P_B_UNEXPECTED
+early_b            PASS exactly one AXI_P_B_UNEXPECTED
+early_r            PASS exactly one AXI_P_R_UNEXPECTED
+early_rlast        PASS exactly one AXI_P_RLAST
+early_wlast        PASS exactly one AXI_P_WLAST
+missing_b          PASS exactly one AXI_P_MISSING
+missing_rlast      PASS exactly one AXI_P_RLAST
+missing_wlast      PASS exactly one AXI_P_WLAST
+normal_exokay      PASS exactly one AXI_P_EXOKAY
+oversize           PASS exactly one AXI_P_AR_GEOM
+reserved           PASS exactly one AXI_P_AW_GEOM
+strobe             PASS exactly one AXI_P_WSTRB
+unexpected_b       PASS exactly one AXI_P_B_UNEXPECTED
+wrap_align         PASS exactly one AXI_P_AR_GEOM
+wrap_len           PASS exactly one AXI_P_AR_GEOM
+wunstable          PASS exactly one AXI_P_W_HOLD
+
+Standalone run of validation/axi_geometry_tb.sv (same math used by VIP) with Verilator timing/assert enabled:
+AXI_GEOMETRY PASS DATA_WIDTH=32
+AXI_GEOMETRY PASS DATA_WIDTH=64
+AXI_GEOMETRY PASS DATA_WIDTH=128
+AXI_GEOMETRY PASS DATA_WIDTH=256
+
+PowerShell 7.7: no parser errors in run_questa.ps1 or regress_questa.ps1.
+Tool invocation with mocked executables: pass for standard run, DUT file list with spaces, separate compiled libraries, reused run and coverage merge. This was not a Questa launch.

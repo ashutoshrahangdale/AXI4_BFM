@@ -1,0 +1,64 @@
+# 03–05 · Architecture, diagram, and source tree
+
+```text
+                   +----------------------------------------------+
+                   | UVM test: config, sequence plan, objections  |
+                   +-------+--------------------------------------+
+                           | sequence items / asynchronous responses
+                    master sequencer
+                           |
+                    ingress: clone + item_done    [intent stream] ---------+
+                           |                                              |
+             +-------------+-------------------+                          |
+             | AW FIFO & W FIFO       AR FIFO  |                          |
+             | 2 independent writers  AR writer|                          |
+             | B collector by BID     R by RID |                          |
+             +------------+--------------------+                          |
+                          |        axi_if                                 |
+                          +---- AW/W/B/AR/R ----------------------+       |
+                                |            |                    |       |
+                                |         Protocol checker        |       |
+                                |          (SVA + credits)        |       |
+                                |                                 |       |
+                       passive monitor                Reactive slave VIP    |
+                       raw AW/W/AR/B/R                or connected DUT      |
+                       AW↔W join, ID FIFOs                                  |
+                                |                                         |
+                           analysis ports                                  |
+                                +----------- Scoreboard / oracle <--------+
+                                +----------- Functional coverage
+```
+
+The topology select is compile-time; the test sets driver ownership. In loopback, both agents are active, but **only one passive monitor** publishes to the environment subscribers. In configuration A the VIP owns AW/W/AR and BREADY/RREADY; the RTL subordinate owns the other signals. In configuration B those roles reverse. No VIP driver is created for the passive role. Use one driver per wire. No module B/R state is fed by the UVM scoreboard; the checker independently samples the bus.
+
+### UVM acceptance, flow control, and clocking
+
+- `get_next_item()` blocks only the ingress thread. The driver clones the transaction and calls `set_id_info(req)` before returning `item_done()` **without an argument** after queue admission. This makes `finish_item()` a UVM queue-admission acknowledgement, not a hardware acknowledgement. Ingress can queue a read even while the write window is full. The producer should batch and drain responses; library sequences do this. `max_outstanding_reads/writes` bound on-wire credits, **not** the size of the producer ingress queue.
+- `AW` and `W` take the same ordered list of writes, but wait on their own VALID gap and READY. W has no WID. B is matched to the head for BID only after its AW and full W have completed. The AR and R workers do the corresponding read operations independently; each RID has a separate queue and next-beat index. One ID's head remains its head until `RLAST`. Cross-ID response order is never used as the matching key.
+- The driver sends one completion by `put_response()` containing the response's original UVM sequence/transaction IDs (via `set_id_info()`), AXI ID, data and status. The example `take()` uses `get_response()` with an optional UVM transaction ID and a bounded test watchdog. In a custom sequence, `use_response_handler(1)` plus an override of `response_handler(uvm_sequence_item response)` is an alternative to `get_response()`; do **not** use both on a stream. A reset abort carries `aborted=1`, no on-wire response array, and original IDs. Keep the sequence alive until it drains or aborts its accepted work.
+- The interface has a positive-edge input clocking block with `#1step`. Each active driver *samples only that snapshot* and writes its own outputs via nonblocking assignments after the sampled edge. An asynchronous reset assertion stops the master channel workers and clears output VALID, the wire queues, and credits. The slave samples the five channels with five nonblocking state machines coordinated on one tick; this defines same-edge memory order, not a shared blocked handshake. Reset is asserted off-edge in the test fixture, held through active edges, and released on a rising edge. RTL read/write behavior outside this contract must be specified for the actual DUT.
+
+### Directory layout
+
+```text
+axi4_uvm_vip/
+  README.md, filelist.f, Makefile, run_questa.cmd
+  docs/                    matrix, plan, architecture, source guide, runbook, closure/review
+  interface/axi_if.sv
+  package/axi_vip_defs.svh, axi_math.svh, axi_vip_pkg.sv
+  agent/axi_seq_item.sv, axi_agent_config.sv, axi_sequencer.sv,
+        axi_driver.sv, axi_monitor.sv, axi_agent.sv
+  master/axi_master_driver.sv, axi_master_sequences.sv
+  slave/axi_slave_driver.sv, axi_slave_memory_model.sv, axi_slave_sequences.sv
+  environment/axi_env_config.sv, axi_env.sv, axi_reference_model.sv,
+              axi_scoreboard.sv, axi_protocol_checker.sv, axi_coverage.sv
+  sequences/axi_base_sequence.sv, axi_write_sequence.sv, axi_read_sequence.sv,
+            axi_burst_sequence.sv, axi_concurrent_sequence.sv,
+            axi_random_sequence.sv, axi_error_sequence.sv, axi_reset_sequence.sv
+  tests/axi_test_pkg.sv, axi_base_test.sv, axi_directed_test.sv,
+        axi_random_test.sv, axi_stress_test.sv, axi_error_test.sv
+  top/axi_demo_endpoints.sv, tb_top.sv, top.sv
+  scripts/run_questa.ps1, regress_questa.ps1, questa_run.do, wave.do
+  validation/              optional portable static review/validation evidence
+  sim/questa/              created by the runner (not required in the distribution)
+```
