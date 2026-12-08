@@ -17,4 +17,5 @@ package axi_test_pkg;
   `include "axi_random_test.sv"
   `include "axi_stress_test.sv"
   `include "axi_error_test.sv"
+  `include "axi_ingress_test.sv"
 endpackage
