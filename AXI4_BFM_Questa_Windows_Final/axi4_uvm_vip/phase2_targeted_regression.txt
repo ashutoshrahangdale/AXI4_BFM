@@ -1,0 +1,91 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208203127
+Username: DESKTOP-N9VIJQR\user
+RunAs User: DESKTOP-N9VIJQR\user
+Configuration Name: 
+Machine: DESKTOP-N9VIJQR (Microsoft Windows NT 10.0.26300.0)
+Host Application: PowerShell.exe -noexit -WorkingDirectory C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip
+Process ID: 2004
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is .\phase2_targeted_regression.txt
+PS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip> try {
+    foreach ($width in @(32,64,128,256)) {
+
+        Write-Host "========== DATA WIDTH: $width =========="
+
+        .\scripts\run_questa.ps1 -DataWidth $width -CompileOnly
+
+        .\scripts\run_questa.ps1 -DataWidth $width -Negative early_rlast -Seed 11 -Reuse
+
+        .\scripts\run_questa.ps1 -DataWidth $width -Negative missing_rlast -Seed 11 -Reuse
+    }
+}
+finally {
+    Stop-Transcript
+}
+========== DATA WIDTH: 32 ==========
+vmap -c
+Copying C:/questasim64_2024.1/win64/../modelsim.ini to modelsim.ini
+
+
+
+
+Questa library ready: C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d32_a32_i4_u4\_library
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d32_a32_i4_u4\axi_negative_test_s11_early_rlast
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d32_a32_i4_u4\axi_negative_test_s11_missing_rlast
+========== DATA WIDTH: 64 ==========
+
+
+
+
+
+Questa library ready: C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d64_a32_i4_u4\_library
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d64_a32_i4_u4\axi_negative_test_s11_early_rlast
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d64_a32_i4_u4\axi_negative_test_s11_missing_rlast
+========== DATA WIDTH: 128 ==========
+
+
+
+
+
+Questa library ready: C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d128_a32_i4_u4\_library
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d128_a32_i4_u4\axi_negative_test_s11_early_rlast
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d128_a32_i4_u4\axi_negative_test_s11_missing_rlast
+========== DATA WIDTH: 256 ==========
+
+
+
+
+
+Questa library ready: C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d256_a32_i4_u4\_library
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d256_a32_i4_u4\axi_negative_test_s11_early_rlast
+
+
+PASS C:\Users\user\Downloads\AXI_BFM1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM-phase2-master-driver-recovery-p1\AXI4_BFM_Questa_Windows_Final\axi4_uvm_vip\sim\questa\Loopback_d256_a32_i4_u4\axi_negative_test_s11_missing_rlast
+**********************
+Windows PowerShell transcript end
+End time: 20261208203231
+**********************
