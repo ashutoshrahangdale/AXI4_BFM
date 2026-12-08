@@ -19,7 +19,7 @@
 
 1. Extract the archive. Add Questa's executable directory to `PATH` (or provide `-QuestaBin`).
 2. If the script cannot find Questa's UVM 1.2 **source**, set `UVM_HOME` to an Accellera UVM 1.2 directory containing `src/uvm_pkg.sv` (the direct `src` path is also accepted).
-3. In the extracted project root, run from PowerShell (in Command Prompt, the `.\` prefix can be omitted):
+3. In the extracted project root, run from PowerShell (in Command Prompt, the `./` prefix can be omitted):
 
 ```powershell
 .\run_questa.cmd
@@ -34,4 +34,4 @@
 
 **Revision 2 coverage fix:** the launcher gives each UCDB a unique internal test name. If a previous regression saved per-run databases but reported `vcover-6854`, follow the [recovery instructions](docs/05_questa_and_test_matrix.md#recover-a-vcover-6854-merge-without-resimulation). Do not discard the individual run directories.
 
-**Validation boundary:** Phase 1 is signed off using the user-provided Windows QuestaSim 2024.1 evidence: 144/144 tests passed across 32/64/128/256-bit profiles; all four combined reports show 100% covergroup and 100% directive coverage, with all five channel medium-stall bins covered. See [Phase 1 results](docs/09_phase1_coverage_closure.md). Phase 2 changes the master driver's read completion policy for early/missing RLAST and is committed separately; that new code still requires targeted and full Questa regression. VCS and code-coverage closure remain unproven.
+**Validation boundary:** Phase 1 is signed off using the user-provided Windows QuestaSim 2024.1 evidence: 144/144 tests passed across 32/64/128/256-bit profiles; all four combined reports show 100% covergroup and 100% directive coverage, with all five channel medium-stall bins covered. See [Phase 1 results](docs/09_phase1_coverage_closure.md). For Phase 2, the targeted early/missing-RLAST recovery tests passed 8/8 across the four supported data widths. The full 144-invocation Phase 2 regression and updated coverage review are still pending. VCS and code-coverage closure remain unproven.
