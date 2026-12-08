@@ -1,6 +1,7 @@
 `AXI_TEST_BEGIN(axi_error_test)
   task exercise();
     loopback_only(); run_named("axi_exclusive_access_seq"); run_named("axi_error_response_seq");
+    run_named("axi_completion_edges_seq");
   endtask
 endclass
 
