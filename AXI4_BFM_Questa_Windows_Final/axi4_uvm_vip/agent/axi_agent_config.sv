@@ -8,6 +8,8 @@ class axi_agent_config #(`AXI_VIP_PARAMS) extends uvm_object;
   bit is_master=1;
   virtual axi_if #(`AXI_VIP_ARGS) vif;
   int unsigned max_outstanding_reads=16, max_outstanding_writes=16;
+  // Pending sequencer-ingress descriptors, separate from on-wire credits.
+  int unsigned max_pending_reads=16, max_pending_writes=16;
   int unsigned w_buffer_beats=1024;
   bit random_valid_delays, random_ready, random_response_latency;
   int unsigned valid_delay_min=0, valid_delay_max=3;
@@ -48,7 +50,8 @@ class axi_agent_config #(`AXI_VIP_PARAMS) extends uvm_object;
     return !hold && (!random_ready || percent>=100 || (percent>0 && $urandom_range(99)<percent));
   endfunction
   function void validate();
-    if (vif==null || max_outstanding_reads==0 || max_outstanding_writes==0 || w_buffer_beats<256 ||
+    if (vif==null || max_outstanding_reads==0 || max_outstanding_writes==0 ||
+        max_pending_reads==0 || max_pending_writes==0 || w_buffer_beats<256 ||
         min_response_latency>max_response_latency || valid_delay_min>valid_delay_max ||
         !(error_response inside {AXI_SLVERR,AXI_DECERR}))
       `uvm_fatal("AXI_CFG","Missing VIF or invalid outstanding/buffer/delay/error settings")
