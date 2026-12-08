@@ -120,3 +120,52 @@ endfunction
     tick(5);
   endtask
 endclass
+
+
+// Cover response USER=0 and error responses on exclusive transactions.
+`AXI_SEQUENCE_BEGIN(axi_completion_edges_seq,axi_base_sequence)
+  task body();
+    item_t t;
+    user_t old_buser,old_ruser;
+    addr_t old_error_base;
+    longint unsigned old_error_size;
+    logic [1:0] old_error_response;
+    bit old_error_enable;
+    after_reset();
+
+    old_buser=cfg.slave_cfg.buser_pattern; old_ruser=cfg.slave_cfg.ruser_pattern;
+    old_error_base=cfg.slave_cfg.error_base; old_error_size=cfg.slave_cfg.error_size;
+    old_error_response=cfg.slave_cfg.error_response; old_error_enable=cfg.slave_cfg.error_enable;
+
+    cfg.slave_cfg.buser_pattern='0; cfg.slave_cfg.ruser_pattern='0;
+    transact(make_item(1,addr_t'('h6200),id_t'(0)));
+    transact(make_item(0,addr_t'('h6200),id_t'(0)));
+
+    cfg.slave_cfg.error_base=addr_t'('h7800);
+    cfg.slave_cfg.error_size=LANES;
+    cfg.slave_cfg.error_response=AXI_SLVERR;
+    cfg.slave_cfg.error_enable=1;
+
+    t=make_item(1,addr_t'('h7800),id_t'(1));
+    t.lock=1; t.cache=4'h2;
+    transact(t,AXI_SLVERR);
+
+    t=make_item(0,addr_t'('h7800),id_t'(1));
+    t.lock=1; t.cache=4'h2;
+    transact(t,AXI_SLVERR);
+
+    if(ADDR_WIDTH>=17) begin
+      t=make_item(1,addr_t'('h10000),id_t'(2));
+      t.lock=1; t.cache=4'h2;
+      transact(t,AXI_DECERR);
+
+      t=make_item(0,addr_t'('h10000),id_t'(2));
+      t.lock=1; t.cache=4'h2;
+      transact(t,AXI_DECERR);
+    end
+
+    cfg.slave_cfg.buser_pattern=old_buser; cfg.slave_cfg.ruser_pattern=old_ruser;
+    cfg.slave_cfg.error_base=old_error_base; cfg.slave_cfg.error_size=old_error_size;
+    cfg.slave_cfg.error_response=old_error_response; cfg.slave_cfg.error_enable=old_error_enable;
+  endtask
+endclass
