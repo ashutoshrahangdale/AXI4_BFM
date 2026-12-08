@@ -43,6 +43,7 @@ endclass
       foreach(env.coverage.stall_hits[i]) if(env.coverage.stall_hits[i]==0)
         `uvm_error("AXI_TEST_GOAL",$sformatf("Channel %0d did not stall",i))
     end
+    run_named("axi_medium_channel_stalls_seq");
     run_named("axi_random_ready_valid_seq");
   endtask
 endclass
