@@ -1,6 +1,6 @@
 # AXI4 Full UVM VIP · Windows QuestaSim
 
-**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 30 named sequences, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phase 1 and Phase 2 are signed off for their reviewed 32/64/128/256-bit QuestaSim 2024.1 matrices; see the phase-specific evidence documents for scope and limitations.
+**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 31 named sequences, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phase 1 and Phase 2 are signed off for their reviewed 32/64/128/256-bit QuestaSim 2024.1 matrices; see the phase-specific evidence documents for scope and limitations.
 
 **Start here:** The illustrated testbench guide ([PDF](docs/AXI4_BFM_Illustrated_Testbench_Flow.pdf) · [Word](docs/AXI4_BFM_Illustrated_Testbench_Flow.docx)) walks through Top → Test → Environment → Agent → DUT, with diagrams, speaker notes, and a live Questa example.
 
@@ -14,6 +14,7 @@
 6. [Validation results, coverpoints and crosses, closure criteria and review](docs/06_results_and_review.md) (25–26)
 7. [Phase 1 coverage-closure results and sign-off](docs/09_phase1_coverage_closure.md)
 8. [Phase 2 master read-termination recovery and full-regression sign-off](docs/08_phase2_master_recovery.md)
+9. [Phase 3 bounded master ingress and sequencer backpressure](docs/10_phase3_master_ingress_backpressure.md)
 
 ## Run on Windows
 
@@ -37,3 +38,5 @@
 **Validation boundary:** Phase 1 is signed off using the user-provided Windows QuestaSim 2024.1 evidence: 144/144 tests passed across 32/64/128/256-bit profiles; all four combined reports show 100% covergroup and 100% directive coverage, with all five channel medium-stall bins covered. See [Phase 1 results](docs/09_phase1_coverage_closure.md).
 
 Phase 2 master read-termination recovery is also signed off for the same tested parameter matrix: the targeted early/missing-RLAST tests passed 8/8, and the full regression passed 144/144 invocations (44 positive, 100 negative) across the four data widths. All four combined reports show 100% covergroup coverage, 100% directive coverage and no uncovered covergroup bins. The full regression transcript and coverage evidence are recorded in [Phase 2 results](docs/08_phase2_master_recovery.md). The transcript has a post-PASS PowerShell wrapper `finally` command error; the regression and coverage merges had already reported PASS. VCS, external DUT integration and code-coverage closure remain unproven.
+
+**Phase 3 is in progress** on `phase3/master-ingress-backpressure`. It adds separate configurable pending read/write FIFO limits, delays UVM `item_done()` until the selected ingress FIFO admits the request, and adds directed queue-full/reset tests. Questa validation is pending; see [Phase 3 plan](docs/10_phase3_master_ingress_backpressure.md).
