@@ -246,8 +246,11 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
           tr.beat_stalls[i]=stalls;
         end
         tr.resp_wait_cycles+=stalls; r_index[id]=i+1;
-        if (vif.mon_cb.RLAST===1'b1) begin
-          tr.rlast_error=(i!=tr.beats()-1);
+        // Retire on either the observed RLAST or the expected final beat.
+        // Missing/early RLAST is a protocol error, but must not leave this
+        // sequence item permanently outstanding in the master driver.
+        if (vif.mon_cb.RLAST===1'b1 || i==tr.beats()-1) begin
+          tr.rlast_error=(i!=tr.beats()-1 || vif.mon_cb.RLAST!==1'b1);
           tr.end_cycle=vif.mon_cb.cycle_no;
           rsp=item_t::type_id::create("read_rsp"); rsp.copy(tr); rsp.set_id_info(tr);
           void'(pending_reads[id].pop_front()); r_index.delete(id);
