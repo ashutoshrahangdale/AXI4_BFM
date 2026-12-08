@@ -24,7 +24,7 @@ The report is not proof of identical coverage for the other three widths. Each w
 
 ## Closure changes on this branch
 
-1. Added deterministic AW, AR, B and R channel stalls targeting the medium-stall bin (8–15 sampled cycles).
+1. Added deterministic AW, W, AR, B and R channel stalls targeting the medium-stall bin (8–15 sampled cycles). The W scenario holds WREADY low while AW is accepted, then verifies WVALID remains stalled for the complete medium window.
 2. Added response USER=0 transactions.
 3. Added exclusive read/write error-response scenarios for SLVERR and DECERR where the configured address profile supports them.
 4. Added reset condition/depth scenarios for data-only/no-outstanding, idle with one/multiple outstanding requests, address with one/multiple outstanding requests, data with multiple outstanding requests and response with multiple outstanding requests.
@@ -50,7 +50,7 @@ The positive report contains only the positive test runs. The negative report co
 
 - All 11 positive tests and 25 negative tests pass for each configured width.
 - Every negative run contains its expected diagnostic exactly once and records its negative-policy sample.
-- Channel-stall medium bins are covered for AW, AR, B and R.
+- Channel-stall medium bins are covered for AW, W, AR, B and R. The protocol test checks per-channel medium-stall handshake counters, so a missing medium bin fails the positive test instead of silently reducing merged coverage.
 - Response USER zero is covered when USER_WIDTH is nonzero.
 - Exclusive SLVERR and DECERR response bins are covered when the test profile and configured error map make them legal.
 - Reset condition/depth cross bins are either hit or explicitly justified as unreachable/not applicable; do not waive bins merely to inflate the percentage.
