@@ -75,7 +75,11 @@ try {
         $profileDir=Join-Path $root "sim/questa/$profile"
         $merged=Join-Path $profileDir 'positive_merged.ucdb'
         $report=Join-Path $profileDir 'positive_merged.txt'
-        foreach ($stale in @($merged,$report)) {
+        $negativeMerged=Join-Path $profileDir 'negative_merged.ucdb'
+        $negativeReport=Join-Path $profileDir 'negative_merged.txt'
+        $allMerged=Join-Path $profileDir 'all_merged.ucdb'
+        $allReport=Join-Path $profileDir 'all_merged.txt'
+        foreach ($stale in @($merged,$report,$negativeMerged,$negativeReport,$allMerged,$allReport)) {
             if (Test-Path -LiteralPath $stale) { Remove-Item -LiteralPath $stale -Force }
         }
 
@@ -136,5 +140,43 @@ try {
             throw
         }
         Write-Host "COVERAGE MERGE PASS $report ($($ucdbs.Count) positive runs)"
+
+        if ($IncludeNegative) {
+            # Keep intentionally injected checker failures separate from positive
+            # regression evidence, then produce a combined closure report as well.
+            $negativeUcdbs=@(foreach ($scenario in $negativeCases) {
+                $tag='axi_negative_test_s'+$Seeds[0]+'_'+$scenario
+                $dir=Join-Path $profileDir $tag
+                $transcript=Join-Path $dir 'transcript.log'
+                $original=Join-Path $dir 'coverage.ucdb'
+                Require-File $transcript
+                if (!(Select-String -Quiet -LiteralPath $transcript -Pattern '\bAXI_RESULT PASS\b') -or
+                    (Select-String -Quiet -LiteralPath $transcript -Pattern '\bAXI_RESULT FAIL\b') -or
+                    !(Select-String -Quiet -LiteralPath $transcript -Pattern 'AXI_EXPECTED_DIAGNOSTIC')) {
+                    throw "Refusing to merge an unverified negative run: $transcript"
+                }
+                Require-File $original
+                $original
+            })
+
+            try {
+                Invoke-CoverageTool $vcover (@('merge','-out',$negativeMerged)+$negativeUcdbs) (Join-Path $profileDir 'negative_coverage_merge.log')
+                Require-File $negativeMerged
+                Invoke-CoverageTool $vcover ($reportArgs+@('-output',$negativeReport,$negativeMerged)) (Join-Path $profileDir 'negative_coverage_report.log')
+                Require-File $negativeReport
+
+                # Positive and negative UCDBs are both included in this full view.
+                $allInputs=@($ucdbs)+@($negativeUcdbs)
+                Invoke-CoverageTool $vcover (@('merge','-out',$allMerged)+$allInputs) (Join-Path $profileDir 'all_coverage_merge.log')
+                Require-File $allMerged
+                Invoke-CoverageTool $vcover ($reportArgs+@('-output',$allReport,$allMerged)) (Join-Path $profileDir 'all_coverage_report.log')
+                Require-File $allReport
+            } catch {
+                Remove-Item -LiteralPath $negativeMerged,$negativeReport,$allMerged,$allReport -Force -ErrorAction SilentlyContinue
+                throw
+            }
+            Write-Host "NEGATIVE COVERAGE MERGE PASS $negativeReport ($($negativeUcdbs.Count) negative runs)"
+            Write-Host "COMBINED COVERAGE MERGE PASS $allReport ($($allInputs.Count) total runs)"
+        }
     }
 } finally { Pop-Location }

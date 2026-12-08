@@ -43,12 +43,17 @@ endclass
       foreach(env.coverage.stall_hits[i]) if(env.coverage.stall_hits[i]==0)
         `uvm_error("AXI_TEST_GOAL",$sformatf("Channel %0d did not stall",i))
     end
+    run_named("axi_medium_channel_stalls_seq");
     run_named("axi_random_ready_valid_seq");
   endtask
 endclass
 
 `AXI_TEST_BEGIN(axi_reset_test)
-  task exercise(); loopback_only(); run_named("axi_reset_during_transaction_seq"); endtask
+  task exercise();
+    loopback_only();
+    run_named("axi_reset_during_transaction_seq");
+    run_named("axi_reset_coverage_matrix_seq");
+  endtask
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
     if(env.coverage!=null && env.coverage.reset_hits<8)
