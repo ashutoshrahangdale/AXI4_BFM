@@ -34,7 +34,7 @@ The master dispatch thread now follows this sequence:
 
 1. Fetch one item with `get_next_item()` and make the private driver copy.
 2. Attempt to insert it into the selected write or read ingress FIFO.
-3. If the FIFO is full, wait for a clocking-block event or reset assertion and retry. The driver does not call `item_done()` while this request is waiting, so the producing sequence remains backpressured and the driver does not fetch another item.
+3. If the FIFO is full, wait for the next clocking-block event and retry. The reset level is checked on every retry; once reset is asserted, the driver stops admission and returns an abort. The driver does not call `item_done()` while this request is waiting, so the producing sequence remains backpressured and the driver does not fetch another item.
 4. After successful FIFO admission, register the live ticket, publish its intent snapshot, and call `item_done()`.
 
 Therefore `finish_item()` means that the request has entered a bounded ingress FIFO. It still does not mean that an AXI address or data handshake has occurred.
