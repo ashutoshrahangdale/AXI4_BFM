@@ -25,6 +25,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   int unsigned peak_writes,peak_reads,peak_write_ids,peak_read_ids,b_overtakes,r_overtakes,r_interleaves;
   int unsigned duplex_addr,duplex_data,duplex_resp,stall_hits[5];
   int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits;
+  int unsigned medium_stall_hits[5]; // AW, W, B, AR, R; counted on completing handshake
 
   covergroup geometry with function sample(bit wr, int burst, int beats, int size, int width,
       bit unaligned, bit edge4k, bit narrow, int addr_class, int cache, int prot, int qos,
@@ -279,6 +280,9 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
         lead_order=(stall[i]>0)?2:((prev_ready_only[i])?1:0);
         channels.sample(i,int'({vld[i],rdy[i]}),int'(stall[i]),lead_order,xfer[i],prev_hs[i],i<3,
           |vld[4:3] && |vld[2:0],|(vld&~rdy));
+        // The channel_stalls cross samples the accumulated stall length on
+        // the handshake cycle. Track the exact medium bin for test closure.
+        if(xfer[i] && stall[i]>=8 && stall[i]<=15) medium_stall_hits[i]++;
         if(vld[i] && !rdy[i]) begin stall[i]++; stall_hits[i]++; end else stall[i]=0;
         prev_hs[i]=xfer[i]; prev_ready_only[i]=rdy[i]&&!vld[i];
       end
@@ -301,5 +305,6 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
       duplex_addr,duplex_data,duplex_resp,last_w_stalls,last_r_stalls),UVM_LOW)
     `uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d stall cycles AW/W/B/AR/R=%p",
       aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,stall_hits),UVM_LOW)
+    `uvm_info("AXI_COV_MEDIUM_STALLS",$sformatf("medium-stall handshakes AW/W/B/AR/R=%p",medium_stall_hits),UVM_LOW)
   endfunction
 endclass
