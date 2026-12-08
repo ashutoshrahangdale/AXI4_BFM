@@ -85,7 +85,7 @@ endfunction
 `AXI_SEQUENCE_BEGIN(axi_negative_seq,axi_base_sequence)
   string scenario="";
   task body();
-    item_t t;
+    item_t t,rsp;
     after_reset(); tick(4);
     cfg.master_cfg.inject=scenario; cfg.slave_cfg.inject=scenario;
     case(scenario)
@@ -113,6 +113,12 @@ endfunction
     endcase
     tick(3);
     if(t!=null) submit(t,1);
+    // The master must return a tagged malformed response instead of hanging.
+    if(scenario=="early_rlast" || scenario=="missing_rlast") begin
+      take(rsp,t.get_transaction_id());
+      if(rsp==null || rsp.aborted || !rsp.rlast_error)
+        `uvm_error("AXI_NEG_RSP",$sformatf("%s must complete with rlast_error",scenario))
+    end
     tick(45);
     cfg.master_cfg.inject=""; cfg.slave_cfg.inject="";
     pulse_reset();
