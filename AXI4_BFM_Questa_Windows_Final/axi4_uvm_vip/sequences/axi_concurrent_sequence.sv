@@ -110,3 +110,65 @@ endclass
     cfg.slave_cfg.random_response_latency=0;
   endtask
 endclass
+
+
+// Deterministically exercise the medium-stall cross bin on AW, AR, B and R.
+// Eleven sampled stall cycles place each handshake in the [8:15] coverage bin.
+`AXI_SEQUENCE_BEGIN(axi_medium_channel_stalls_seq,axi_base_sequence)
+  task body();
+    item_t t,rsp;
+    bit seen;
+    after_reset();
+
+    cfg.slave_cfg.hold_aw=1;
+    t=make_item(1,addr_t'('h6000),id_t'(0));
+    submit(t); seen=0;
+    for(int k=0;k<100;k++) begin
+      tick();
+      if(vif.mon_cb.AWVALID===1 && vif.mon_cb.AWREADY===0) begin seen=1; break; end
+    end
+    if(!seen) `uvm_fatal("AXI_COV_STALL","AW did not enter the held state")
+    repeat(10) tick();
+    cfg.slave_cfg.hold_aw=0;
+    take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+
+    cfg.slave_cfg.hold_ar=1;
+    t=make_item(0,addr_t'('h6040),id_t'(1));
+    submit(t); seen=0;
+    for(int k=0;k<100;k++) begin
+      tick();
+      if(vif.mon_cb.ARVALID===1 && vif.mon_cb.ARREADY===0) begin seen=1; break; end
+    end
+    if(!seen) `uvm_fatal("AXI_COV_STALL","AR did not enter the held state")
+    repeat(10) tick();
+    cfg.slave_cfg.hold_ar=0;
+    take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+
+    cfg.master_cfg.hold_b=1;
+    t=make_item(1,addr_t'('h6080),id_t'(2));
+    submit(t); seen=0;
+    for(int k=0;k<100;k++) begin
+      tick();
+      if(vif.mon_cb.BVALID===1 && vif.mon_cb.BREADY===0) begin seen=1; break; end
+    end
+    if(!seen) `uvm_fatal("AXI_COV_STALL","B did not enter the held state")
+    repeat(10) tick();
+    cfg.master_cfg.hold_b=0;
+    take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+
+    cfg.master_cfg.hold_r=1;
+    t=make_item(0,addr_t'('h60c0),id_t'(3));
+    submit(t); seen=0;
+    for(int k=0;k<100;k++) begin
+      tick();
+      if(vif.mon_cb.RVALID===1 && vif.mon_cb.RREADY===0) begin seen=1; break; end
+    end
+    if(!seen) `uvm_fatal("AXI_COV_STALL","R did not enter the held state")
+    repeat(10) tick();
+    cfg.master_cfg.hold_r=0;
+    take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+
+    cfg.slave_cfg.hold_aw=0; cfg.slave_cfg.hold_ar=0;
+    cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;
+  endtask
+endclass
