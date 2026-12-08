@@ -85,7 +85,7 @@ endfunction
 `AXI_SEQUENCE_BEGIN(axi_negative_seq,axi_base_sequence)
   string scenario="";
   task body();
-    item_t t;
+    item_t t,rsp;
     after_reset(); tick(4);
     cfg.master_cfg.inject=scenario; cfg.slave_cfg.inject=scenario;
     case(scenario)
@@ -113,6 +113,27 @@ endfunction
     endcase
     tick(3);
     if(t!=null) submit(t,1);
+
+    // Read malformed-RLAST requests must complete as tagged error responses,
+    // rather than timing out and being silently discarded by the reset below.
+    if(scenario=="early_rlast" || scenario=="missing_rlast") begin
+      take(rsp,t.get_transaction_id());
+      if(rsp==null || rsp.aborted || !rsp.rlast_error ||
+         rsp.id!==t.id || rsp.addr!==t.addr || rsp.is_write ||
+         rsp.resp.size()!=t.beats())
+        `uvm_error("AXI_NEG_RSP",$sformatf("%s must return its tagged malformed read response",scenario))
+      if(scenario=="early_rlast" && rsp.last_seen[0]!==1'b1)
+        `uvm_error("AXI_NEG_RSP","Early RLAST was not recorded on the first accepted beat")
+      if(scenario=="missing_rlast" && rsp.last_seen[rsp.beats()-1]!==1'b0)
+        `uvm_error("AXI_NEG_RSP","Missing final RLAST was not recorded on the expected final beat")
+
+      // Reuse the same AXI ID immediately. This proves that the read queue,
+      // beat index and outstanding credit were released by the recovery path.
+      cfg.master_cfg.inject="";
+      cfg.slave_cfg.inject="";
+      transact(make_item(0,addr_t'('h800),t.id));
+    end
+
     tick(45);
     cfg.master_cfg.inject=""; cfg.slave_cfg.inject="";
     pulse_reset();
