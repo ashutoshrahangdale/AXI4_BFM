@@ -29,6 +29,7 @@ class axi_master_sequences #(`AXI_VIP_PARAMS);
       `AXI_SEQ_ENTRY(axi_random_traffic_seq)
       `AXI_SEQ_ENTRY(axi_exclusive_access_seq)
       `AXI_SEQ_ENTRY(axi_error_response_seq)
+      `AXI_SEQ_ENTRY(axi_completion_edges_seq)
       `AXI_SEQ_ENTRY(axi_address_boundary_seq)
       `AXI_SEQ_ENTRY(axi_attribute_randomization_seq)
       `AXI_SEQ_ENTRY(axi_reset_during_transaction_seq)
