@@ -49,7 +49,11 @@ endclass
 endclass
 
 `AXI_TEST_BEGIN(axi_reset_test)
-  task exercise(); loopback_only(); run_named("axi_reset_during_transaction_seq"); endtask
+  task exercise();
+    loopback_only();
+    run_named("axi_reset_during_transaction_seq");
+    run_named("axi_reset_coverage_matrix_seq");
+  endtask
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
     if(env.coverage!=null && env.coverage.reset_hits<8)
