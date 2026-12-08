@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implementation committed; Questa validation pending.**
+**Targeted Questa tests passed (8/8); full regression pending.**
 
 Working branch: `phase2/master-driver-recovery-p1`  
 Baseline: signed-off Phase 1 branch `phase1/coverage-closure`, commit `e9dce920ff8a1fc4e3b8f4b4dfa5c86404bf6abd`.
@@ -39,16 +39,35 @@ For both `early_rlast` and `missing_rlast`, the negative sequence now:
 
 ## Targeted Questa validation
 
-Run from `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip`. Execute both scenarios at every supported data width:
+### Reviewed result — 8 December 2026
+
+The user-provided PowerShell transcript `phase2_targeted_regression.txt` was retrieved from the repository's `main` branch. It shows both targeted negative tests passing at every supported data width.
+
+| Data width | `early_rlast` | `missing_rlast` |
+|---|---:|---:|
+| 32-bit | PASS | PASS |
+| 64-bit | PASS | PASS |
+| 128-bit | PASS | PASS |
+| 256-bit | PASS | PASS |
+| **Total** | **4/4** | **4/4** |
+
+The transcript records eight `PASS` results. The runner only prints PASS after the per-run simulator transcript contains `AXI_RESULT PASS`. The test's final phase prints that token only when the UVM fatal and error counts are both zero. The negative-test report catcher also requires exactly one expected `AXI_P_RLAST` diagnostic. The sequence checks the returned malformed response, verifies the relevant beat-level RLAST observation, and submits a normal follow-up read with the same AXI ID.
+
+The individual simulator `transcript.log` files were not uploaded alongside the PowerShell summary, so the review relies on the runner's PASS gate and the checked test/runner implementation.
+
+## Targeted Questa validation — run procedure
+
+Run from `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip`. For a fresh build and execution of both scenarios at every supported data width:
 
 ```powershell
 foreach ($width in @(32,64,128,256)) {
-    .\scripts\run_questa.ps1 -DataWidth $width -Negative early_rlast
-    .\scripts\run_questa.ps1 -DataWidth $width -Negative missing_rlast
+    .\scripts\run_questa.ps1 -DataWidth $width -CompileOnly
+    .\scripts\run_questa.ps1 -DataWidth $width -Negative early_rlast -Seed 11 -Reuse
+    .\scripts\run_questa.ps1 -DataWidth $width -Negative missing_rlast -Seed 11 -Reuse
 }
 ```
 
-For each of the eight runs, expected evidence is:
+Expected evidence for each of the eight runs:
 
 - Simulation result is PASS.
 - Exactly one expected checker diagnostic: `AXI_P_RLAST`.
@@ -56,6 +75,8 @@ For each of the eight runs, expected evidence is:
 - The test-side `rlast_error`, tag and beat-level RLAST checks pass.
 - The normal same-ID follow-up read completes with AXI_OKAY.
 - No UVM fatal or unexpected checker diagnostic occurs.
+
+## Full regression gate
 
 After the targeted runs pass, run the complete supported-width regression:
 
@@ -67,4 +88,4 @@ Review all four new `all_merged.txt` reports, positive-only assertion results, a
 
 ## Validation boundary
 
-The source updates are committed to this branch, but they have **not** been compiled or simulated in Questa by the reviewer. Phase 2 is not signed off until the eight targeted tests and full regression have been run and their logs/reports reviewed.
+The source updates are committed to this branch, The user-provided targeted Questa transcript reports 8/8 recovery tests passing across the four supported widths. The full 144-run regression and updated coverage review are still required before Phase 2 can be signed off.
