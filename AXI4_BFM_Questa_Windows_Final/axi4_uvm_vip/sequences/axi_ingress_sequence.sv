@@ -70,7 +70,7 @@
     fork
       begin
         for(int i=0;i<RESET_ITEMS;i++) begin
-          requests[i]=make_item(1,addr_t'('h5000+i*LANES*16),id_t'(i%(1<<ID_WIDTH)),1,FULL_SIZE,AXI_INCR,byte'(8'h90+i));
+          requests[i]=make_item(1,addr_t'(32'h5000+i*LANES*16),id_t'(i%(1<<ID_WIDTH)),1,FULL_SIZE,AXI_INCR,byte'(8'h90+i));
           submit(requests[i]);
         end
       end
@@ -81,7 +81,7 @@
     join
     cfg.master_cfg.hold_b=0;
     foreach(requests[i]) check_reset_abort(requests[i]);
-    round_trip(make_item(1,addr_t'('h5200),id_t'(0)));
+    round_trip(make_item(1,addr_t'(32'h5200),id_t'(0)));
   endtask
 
   task reset_while_read_queue_full();
@@ -90,7 +90,7 @@
     fork
       begin
         for(int i=0;i<RESET_ITEMS;i++) begin
-          requests[i]=make_item(0,addr_t'('h5400+i*LANES*16),id_t'(i%(1<<ID_WIDTH)));
+          requests[i]=make_item(0,addr_t'(32'h5400+i*LANES*16),id_t'(i%(1<<ID_WIDTH)));
           submit(requests[i]);
         end
       end
@@ -101,7 +101,7 @@
     join
     cfg.master_cfg.hold_r=0;
     foreach(requests[i]) check_reset_abort(requests[i]);
-    round_trip(make_item(1,addr_t'('h5600),id_t'(0)));
+    round_trip(make_item(1,addr_t'(32'h5600),id_t'(0)));
   endtask
 
   task body();
