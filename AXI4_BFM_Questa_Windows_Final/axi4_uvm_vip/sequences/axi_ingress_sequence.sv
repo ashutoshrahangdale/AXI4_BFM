@@ -3,8 +3,8 @@
   localparam int PRESSURE_ITEMS=8;
   localparam int RESET_ITEMS=4;
 
-  function addr_t pressure_addr(int index, bit read_phase);
-    return addr_t'((read_phase ? 'h4800 : 'h4000) + index*LANES*16);
+  function addr_t pressure_addr(int index);
+    return addr_t'(32'h4000 + index*LANES*16);
   endfunction
 
   task check_okay_response(item_t request);
@@ -30,7 +30,7 @@
     fork
       begin
         for(int i=0;i<PRESSURE_ITEMS;i++) begin
-          requests[i]=make_item(1,pressure_addr(i,0),id_t'(i%(1<<ID_WIDTH)),1,FULL_SIZE,AXI_INCR,byte'(8'h40+i));
+          requests[i]=make_item(1,pressure_addr(i),id_t'(i%(1<<ID_WIDTH)),1,FULL_SIZE,AXI_INCR,byte'(8'h40+i));
           submit(requests[i]);
         end
       end
@@ -50,7 +50,7 @@
     fork
       begin
         for(int i=0;i<PRESSURE_ITEMS;i++) begin
-          requests[i]=make_item(0,pressure_addr(i,0),id_t'(i%(1<<ID_WIDTH)));
+          requests[i]=make_item(0,pressure_addr(i),id_t'(i%(1<<ID_WIDTH)));
           submit(requests[i]);
         end
       end
