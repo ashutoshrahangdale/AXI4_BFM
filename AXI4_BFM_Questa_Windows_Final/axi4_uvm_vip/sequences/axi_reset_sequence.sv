@@ -106,8 +106,8 @@ endclass
     end
     if(!seen) `uvm_fatal("AXI_RESET_COV","Could not reach data-only/no-outstanding reset state")
     repeat(2) tick();
-    cfg.slave_cfg.hold_w=0;
     reset_and_check_aborts(1);
+    cfg.slave_cfg.hold_w=0;
 
     // idle / one and idle / multi: long B latency leaves accepted requests
     // outstanding while all five channels are momentarily quiet.
@@ -166,8 +166,8 @@ endclass
       end
     end
     if(!seen) `uvm_fatal("AXI_RESET_COV","Could not reach data/multi reset state")
-    cfg.slave_cfg.hold_w=0;
     reset_and_check_aborts(2);
+    cfg.slave_cfg.hold_w=0;
 
     // response / multi: two writes complete their W channel, but BREADY is
     // held low so the outstanding-response depth remains greater than one.
@@ -188,8 +188,8 @@ endclass
       end
     end
     if(!seen) `uvm_fatal("AXI_RESET_COV","Could not reach response/multi reset state")
-    cfg.master_cfg.hold_b=0;
     reset_and_check_aborts(2);
+    cfg.master_cfg.hold_b=0;
 
     cfg.slave_cfg.hold_w=0; cfg.slave_cfg.hold_ar=0;
     cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;
