@@ -90,7 +90,7 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
           end else begin
             write_ingress_full_wait_cycles++;
             ingress_queue.sample(1,depth,depth>=cfg.max_pending_writes,1);
-            @(vif.mon_cb or negedge vif.ARESETn);
+            @(vif.mon_cb);
           end
         end else begin
           queued=ar_cmd.try_put(tr);
@@ -102,7 +102,7 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
           end else begin
             read_ingress_full_wait_cycles++;
             ingress_queue.sample(0,depth,depth>=cfg.max_pending_reads,1);
-            @(vif.mon_cb or negedge vif.ARESETn);
+            @(vif.mon_cb);
           end
         end
       end
