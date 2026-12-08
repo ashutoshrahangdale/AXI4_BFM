@@ -1,6 +1,6 @@
 # AXI4 Full UVM VIP · Windows QuestaSim
 
-**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 30 named sequences, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phase 1 is signed off for the tested 32/64/128/256-bit QuestaSim 2024.1 matrix; Phase 2 master read-termination recovery is under validation on its own branch.
+**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 30 named sequences, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phase 1 and Phase 2 are signed off for their reviewed 32/64/128/256-bit QuestaSim 2024.1 matrices; see the phase-specific evidence documents for scope and limitations.
 
 **Start here:** The illustrated testbench guide ([PDF](docs/AXI4_BFM_Illustrated_Testbench_Flow.pdf) · [Word](docs/AXI4_BFM_Illustrated_Testbench_Flow.docx)) walks through Top → Test → Environment → Agent → DUT, with diagrams, speaker notes, and a live Questa example.
 
@@ -13,7 +13,7 @@
 5. [Windows Questa runbook, DUT integration, VCS commands and test matrix](docs/05_questa_and_test_matrix.md) (23–24)
 6. [Validation results, coverpoints and crosses, closure criteria and review](docs/06_results_and_review.md) (25–26)
 7. [Phase 1 coverage-closure results and sign-off](docs/09_phase1_coverage_closure.md)
-8. [Phase 2 master read-termination recovery](docs/08_phase2_master_recovery.md)
+8. [Phase 2 master read-termination recovery and full-regression sign-off](docs/08_phase2_master_recovery.md)
 
 ## Run on Windows
 
@@ -34,4 +34,6 @@
 
 **Revision 2 coverage fix:** the launcher gives each UCDB a unique internal test name. If a previous regression saved per-run databases but reported `vcover-6854`, follow the [recovery instructions](docs/05_questa_and_test_matrix.md#recover-a-vcover-6854-merge-without-resimulation). Do not discard the individual run directories.
 
-**Validation boundary:** Phase 1 is signed off using the user-provided Windows QuestaSim 2024.1 evidence: 144/144 tests passed across 32/64/128/256-bit profiles; all four combined reports show 100% covergroup and 100% directive coverage, with all five channel medium-stall bins covered. See [Phase 1 results](docs/09_phase1_coverage_closure.md). For Phase 2, the targeted early/missing-RLAST recovery tests passed 8/8 across the four supported data widths. The full 144-invocation Phase 2 regression and updated coverage review are still pending. VCS and code-coverage closure remain unproven.
+**Validation boundary:** Phase 1 is signed off using the user-provided Windows QuestaSim 2024.1 evidence: 144/144 tests passed across 32/64/128/256-bit profiles; all four combined reports show 100% covergroup and 100% directive coverage, with all five channel medium-stall bins covered. See [Phase 1 results](docs/09_phase1_coverage_closure.md).
+
+Phase 2 master read-termination recovery is also signed off for the same tested parameter matrix: the targeted early/missing-RLAST tests passed 8/8, and the full regression passed 144/144 invocations (44 positive, 100 negative) across the four data widths. All four combined reports show 100% covergroup coverage, 100% directive coverage and no uncovered covergroup bins. The full regression transcript and coverage evidence are recorded in [Phase 2 results](docs/08_phase2_master_recovery.md). The transcript has a post-PASS PowerShell wrapper `finally` command error; the regression and coverage merges had already reported PASS. VCS, external DUT integration and code-coverage closure remain unproven.
