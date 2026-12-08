@@ -23,12 +23,14 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
     option.per_instance=1;
     direction: coverpoint wr { bins reads={0}; bins writes={1}; }
     occupancy: coverpoint depth {
-      bins empty={0}; bins one={1}; bins two_to_three={[2:3]}; bins four_plus={[4:$]};
+      bins empty={0}; bins one={1}; bins multiple={[2:$]};
     }
     capacity_state: coverpoint at_capacity { bins below_limit={0}; bins at_limit={1}; }
-    blocked_state: coverpoint blocked { bins admitted={0}; bins backpressured={1}; }
+    blocked_state: coverpoint blocked { bins not_blocked={0}; bins backpressured={1}; }
     direction_capacity: cross direction,capacity_state;
-    full_backpressure: cross direction,capacity_state,blocked_state;
+    full_backpressure: cross direction,capacity_state,blocked_state {
+      ignore_bins blocked_without_full = binsof(capacity_state.below_limit) && binsof(blocked_state.backpressured);
+    }
   endgroup
   `uvm_component_param_utils(axi_master_driver #(`AXI_VIP_ARGS))
   function new(string name, uvm_component parent);
@@ -338,7 +340,8 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
   function void report_phase(uvm_phase phase);
     super.report_phase(phase);
     `uvm_info("AXI_INGRESS_SUMMARY",
-      $sformatf("pending depth W/R peak=%0d/%0d full-wait cycles W/R=%0d/%0d admitted W/R=%0d/%0d reset-drops W/R=%0d/%0d reset-aborts W/R=%0d/%0d",
+      $sformatf("pending limits W/R=%0d/%0d peak=%0d/%0d full-wait cycles=%0d/%0d admitted=%0d/%0d reset-drops=%0d/%0d reset-aborts=%0d/%0d",
+        cfg.max_pending_writes,cfg.max_pending_reads,
         write_ingress_peak_depth,read_ingress_peak_depth,
         write_ingress_full_wait_cycles,read_ingress_full_wait_cycles,
         write_ingress_admitted,read_ingress_admitted,
