@@ -44,6 +44,13 @@ endclass
         `uvm_error("AXI_TEST_GOAL",$sformatf("Channel %0d did not stall",i))
     end
     run_named("axi_medium_channel_stalls_seq");
+    if(env.coverage!=null) begin
+      foreach(env.coverage.medium_stall_hits[i]) begin
+        if(env.coverage.medium_stall_hits[i]==0)
+          `uvm_error("AXI_TEST_GOAL",
+            $sformatf("Channel %0d did not complete a medium-length stall (8-15 cycles)",i))
+      end
+    end
     run_named("axi_random_ready_valid_seq");
   endtask
 endclass
