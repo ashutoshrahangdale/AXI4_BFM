@@ -2,12 +2,14 @@
 
 ## Status
 
-**Targeted Questa tests passed (8/8); full regression pending.**
+**SIGNED OFF for the tested configuration matrix.**
+
+Reviewed on 8 December 2026 using the user-provided Windows PowerShell 5.1 / QuestaSim 2024.1 full-regression transcript and four combined coverage reports.
 
 Working branch: `phase2/master-driver-recovery-p1`  
-Baseline: signed-off Phase 1 branch `phase1/coverage-closure`, commit `e9dce920ff8a1fc4e3b8f4b4dfa5c86404bf6abd`.
+Phase 1 baseline: `phase1/coverage-closure`, commit `e9dce920ff8a1fc4e3b8f4b4dfa5c86404bf6abd`.
 
-The earlier branch `phase2/master-driver-recovery` was retained unchanged because it had diverged from and was 20 commits behind the signed-off Phase 1 baseline. This clean branch carries the recovery change on top of the correct Phase 1 source.
+The earlier branch `phase2/master-driver-recovery` remains unchanged because it had diverged from and was 20 commits behind the signed-off Phase 1 baseline. This clean branch carries the recovery change on top of the correct Phase 1 source.
 
 ## Problem
 
@@ -53,39 +55,58 @@ The user-provided PowerShell transcript `phase2_targeted_regression.txt` was ret
 
 The transcript records eight `PASS` results. The runner only prints PASS after the per-run simulator transcript contains `AXI_RESULT PASS`. The test's final phase prints that token only when the UVM fatal and error counts are both zero. The negative-test report catcher also requires exactly one expected `AXI_P_RLAST` diagnostic. The sequence checks the returned malformed response, verifies the relevant beat-level RLAST observation, and submits a normal follow-up read with the same AXI ID.
 
-The individual simulator `transcript.log` files were not uploaded alongside the PowerShell summary, so the review relies on the runner's PASS gate and the checked test/runner implementation.
+The individual simulator `transcript.log` files were not uploaded alongside the targeted PowerShell summary, so the targeted review relies on the runner's PASS gate and the checked test/runner implementation.
 
-## Targeted Questa validation — run procedure
+## Full Questa regression
 
-Run from `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip`. For a fresh build and execution of both scenarios at every supported data width:
+### Reviewed result — 8 December 2026
 
-```powershell
-foreach ($width in @(32,64,128,256)) {
-    .\scripts\run_questa.ps1 -DataWidth $width -CompileOnly
-    .\scripts\run_questa.ps1 -DataWidth $width -Negative early_rlast -Seed 11 -Reuse
-    .\scripts\run_questa.ps1 -DataWidth $width -Negative missing_rlast -Seed 11 -Reuse
-}
-```
+The full regression transcript is stored at:
 
-Expected evidence for each of the eight runs:
+`phase2_full_regression.txt`
 
-- Simulation result is PASS.
-- Exactly one expected checker diagnostic: `AXI_P_RLAST`.
-- The malformed response is returned to the submitted sequence item; there is no `AXI_TEST_TIMEOUT`.
-- The test-side `rlast_error`, tag and beat-level RLAST checks pass.
-- The normal same-ID follow-up read completes with AXI_OKAY.
-- No UVM fatal or unexpected checker diagnostic occurs.
+The run used QuestaSim 2024.1, Windows PowerShell 5.1, address width 32, ID width 4, user width 4, and data widths 32, 64, 128 and 256 bits.
 
-## Full regression gate
+The regression script defines 11 positive runs and 25 checker-negative cases per width. It validates every positive transcript for `AXI_RESULT PASS`, absence of `AXI_RESULT FAIL`, and `AXI_PROTOCOL_DIAGNOSTICS=0` before including its UCDB in the positive merge. Each negative transcript must contain `AXI_RESULT PASS`, no `AXI_RESULT FAIL`, and the expected-diagnostic marker before its UCDB is merged.
 
-After the targeted runs pass, run the complete supported-width regression:
+| Data width | Positive | Negative | Total simulations |
+|---|---:|---:|---:|
+| 32-bit | 11/11 | 25/25 | 36/36 |
+| 64-bit | 11/11 | 25/25 | 36/36 |
+| 128-bit | 11/11 | 25/25 | 36/36 |
+| 256-bit | 11/11 | 25/25 | 36/36 |
+| **Total** | **44/44** | **100/100** | **144/144** |
 
-```powershell
-.\scripts\regress_questa.ps1 -IncludeNegative
-```
+All 144 simulation invocations have a PASS line in the transcript. For each data width, the positive coverage merge (11 runs), negative coverage merge (25 runs), and combined coverage merge (36 runs) completed successfully. The Questa coverage utility reported zero errors and zero warnings for the merge/report operations.
 
-Review all four new `all_merged.txt` reports, positive-only assertion results, and the final PowerShell transcript. Compare functional coverage against the Phase 1 sign-off baseline; the recovery change must not regress previously closed bins.
+### Combined coverage review
 
-## Validation boundary
+The four combined reports are stored in the project root as `all_merged_32.txt`, `all_merged_64.txt`, `all_merged_128.txt` and `all_merged_256.txt`. They were compared with the Phase 1 coverage-closure reports.
 
-The source updates are committed to this branch, The user-provided targeted Questa transcript reports 8/8 recovery tests passing across the four supported widths. The full 144-run regression and updated coverage review are still required before Phase 2 can be signed off.
+| Data width | Covergroup coverage | Covergroup types | Directive coverage | Channel medium-stall bins |
+|---|---:|---:|---:|---|
+| 32-bit | 100.00% | 9 | 6/6 (100%) | AW, W, B, AR, R covered |
+| 64-bit | 100.00% | 9 | 6/6 (100%) | AW, W, B, AR, R covered |
+| 128-bit | 100.00% | 9 | 6/6 (100%) | AW, W, B, AR, R covered |
+| 256-bit | 100.00% | 9 | 6/6 (100%) | AW, W, B, AR, R covered |
+
+No uncovered covergroup bins were reported in any of the four combined reports. The Phase 1 covergroup-bin closure remains intact; the Phase 2 reports show no functional-coverage regression. The report files also show the same nine covergroup types and all six directive-coverage items covered at every width.
+
+The combined report assertion summary shows 19 assertions, 8 passes and 11 failures (42.10%). These combined reports include the intentionally injected negative tests, whose purpose is to trigger protocol-checker assertions. This aggregate assertion percentage must not be interpreted as a positive-regression assertion failure rate. Positive runs are separately gated by the regression script's required `AXI_PROTOCOL_DIAGNOSTICS=0` check before merge.
+
+### PowerShell transcript note
+
+The transcript records `PHASE2_FULL_REGRESSION=PASS` after all 144 simulation PASS lines and all positive, negative and combined coverage merges succeeded. After that marker, the transcript shows PowerShell treating `finally` as a separate command and reporting that it is not recognized. This is a post-regression logging-wrapper/cleanup error; it occurs after the regression PASS marker and does not alter the recorded simulation or coverage-merge results. For future runs, execute the complete transcript wrapper as one PowerShell script block so that `try`, `catch` and `finally` remain together.
+
+## Sign-off decision
+
+Phase 2 master read-termination recovery is signed off for the tested matrix:
+
+- AXI data widths: 32, 64, 128 and 256 bits.
+- Address width: 32 bits; ID width: 4 bits; user width: 4 bits.
+- QuestaSim 2024.1 on Windows PowerShell 5.1.
+- The reviewed positive test set and 25 checker-negative cases per width, using the seeds configured in the regression script.
+- Targeted early/missing-RLAST tests: 8/8; full regression: 144/144.
+- Combined functional covergroup and directive coverage: 100% at all four widths.
+
+This sign-off does not claim untested data/address/ID/user parameter combinations, other simulator versions, external DUT integrations, VCS, or code-coverage closure.
