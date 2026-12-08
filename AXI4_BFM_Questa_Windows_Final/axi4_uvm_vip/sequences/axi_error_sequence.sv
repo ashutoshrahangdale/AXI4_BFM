@@ -118,14 +118,18 @@ endfunction
     // rather than timing out and being silently discarded by the reset below.
     if(scenario=="early_rlast" || scenario=="missing_rlast") begin
       take(rsp,t.get_transaction_id());
-      if(rsp==null || rsp.aborted || !rsp.rlast_error ||
-         rsp.id!==t.id || rsp.addr!==t.addr || rsp.is_write ||
-         rsp.resp.size()!=t.beats())
-        `uvm_error("AXI_NEG_RSP",$sformatf("%s must return its tagged malformed read response",scenario))
-      if(scenario=="early_rlast" && rsp.last_seen[0]!==1'b1)
-        `uvm_error("AXI_NEG_RSP","Early RLAST was not recorded on the first accepted beat")
-      if(scenario=="missing_rlast" && rsp.last_seen[rsp.beats()-1]!==1'b0)
-        `uvm_error("AXI_NEG_RSP","Missing final RLAST was not recorded on the expected final beat")
+      if(rsp==null) begin
+        `uvm_error("AXI_NEG_RSP",$sformatf("%s returned a null response",scenario))
+      end else begin
+        if(rsp.aborted || !rsp.rlast_error ||
+           rsp.id!==t.id || rsp.addr!==t.addr || rsp.is_write ||
+           rsp.resp.size()!=t.beats())
+          `uvm_error("AXI_NEG_RSP",$sformatf("%s must return its tagged malformed read response",scenario))
+        if(scenario=="early_rlast" && rsp.last_seen[0]!==1'b1)
+          `uvm_error("AXI_NEG_RSP","Early RLAST was not recorded on the first accepted beat")
+        if(scenario=="missing_rlast" && rsp.last_seen[rsp.beats()-1]!==1'b0)
+          `uvm_error("AXI_NEG_RSP","Missing final RLAST was not recorded on the expected final beat")
+      end
 
       // Reuse the same AXI ID immediately. This verifies that the per-ID
       // read queue and beat index were cleared by the recovery path.
