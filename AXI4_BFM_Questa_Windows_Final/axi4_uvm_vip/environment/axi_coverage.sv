@@ -143,7 +143,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   endgroup
   covergroup negative_policy with function sample(int scenario);
     option.per_instance=1;
-    injected_error: coverpoint scenario { bins cases[]={[0:20]}; }
+    injected_error: coverpoint scenario { bins cases[]={[0:24]}; }
   endgroup
   `uvm_component_param_utils(axi_coverage #(`AXI_VIP_ARGS))
   function new(string name,uvm_component parent);

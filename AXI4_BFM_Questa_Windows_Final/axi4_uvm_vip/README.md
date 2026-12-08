@@ -1,6 +1,6 @@
 # AXI4 Full UVM VIP · Windows QuestaSim
 
-**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes complete SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, all 27 requested test sequences, and an isolated 21-case checker-negative suite.
+**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 27 named sequences, and a 25-case checker-negative campaign. The original 21 negative cases have recorded runtime evidence; four additional channel-hold mutations were added in Phase 1 and still require a licensed Questa run.
 
 **Start here:** The illustrated testbench guide ([PDF](docs/AXI4_BFM_Illustrated_Testbench_Flow.pdf) · [Word](docs/AXI4_BFM_Illustrated_Testbench_Flow.docx)) walks through Top → Test → Environment → Agent → DUT, with diagrams, speaker notes, and a live Questa example.
 

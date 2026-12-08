@@ -56,6 +56,8 @@ function automatic int axi_negative_index(string scenario);
     "early_b":return 12; "early_r":return 13; "bad_bid":return 14; "bad_rid":return 15;
     "duplicate_b":return 16; "unexpected_b":return 17; "wunstable":return 18; "missing_b":return 19;
     "normal_exokay":return 20;
+    "awunstable":return 21; "arunstable":return 22;
+    "bunstable":return 23; "runstable":return 24;
     default:return -1;
   endcase
 endfunction
@@ -70,6 +72,10 @@ function automatic string axi_negative_report(string scenario);
     "early_b","bad_bid","duplicate_b","unexpected_b":return "AXI_P_B_UNEXPECTED";
     "early_r","bad_rid":return "AXI_P_R_UNEXPECTED";
     "wunstable":return "AXI_P_W_HOLD";
+    "awunstable":return "AXI_P_AW_HOLD";
+    "arunstable":return "AXI_P_AR_HOLD";
+    "bunstable":return "AXI_P_B_HOLD";
+    "runstable":return "AXI_P_R_HOLD";
     "missing_b":return "AXI_P_MISSING";
     "normal_exokay":return "AXI_P_EXOKAY";
     default:return "";
@@ -87,7 +93,7 @@ endfunction
       "reserved": begin t=make_item(1,addr_t'('h800)); t.burst=AXI_BURST_RESERVED; end
       "wrap_len": t=make_item(0,addr_t'('h800),0,3,FULL_SIZE,AXI_WRAP);
       "wrap_align": t=make_item(0,addr_t'('h801),0,4,(FULL_SIZE>0)?FULL_SIZE:1,AXI_WRAP);
-      "oversize": t=make_item(0,addr_t'('h800),0,1,(FULL_SIZE<7)?FULL_SIZE+1:FULL_SIZE,AXI_BURST_RESERVED);
+      "oversize": t=make_item(0,addr_t'('h800),0,1,(FULL_SIZE<7)?FULL_SIZE+1:FULL_SIZE,AXI_INCR);
       "bad_len": t=make_item(1,addr_t'('h800),0,17,FULL_SIZE,AXI_FIXED);
       "cache": begin t=make_item(1,addr_t'('h800)); t.cache=4'h4; end
       "strobe": begin t=make_item(1,addr_t'('h800),0,1,0); t.strb[0]='1; end
@@ -96,6 +102,10 @@ endfunction
       "early_b": begin cfg.slave_cfg.hold_w=1; t=make_item(1,addr_t'('h800)); end
       "early_r": begin cfg.slave_cfg.hold_ar=1; t=make_item(0,addr_t'('h800)); end
       "wunstable": begin cfg.slave_cfg.hold_w=1; t=make_item(1,addr_t'('h800)); end
+      "awunstable": begin cfg.slave_cfg.hold_aw=1; t=make_item(1,addr_t'('h800)); end
+      "arunstable": begin cfg.slave_cfg.hold_ar=1; t=make_item(0,addr_t'('h800)); end
+      "bunstable": begin cfg.master_cfg.hold_b=1; t=make_item(1,addr_t'('h800)); end
+      "runstable": begin cfg.master_cfg.hold_r=1; t=make_item(0,addr_t'('h800)); end
       "bad_rid","normal_exokay": t=make_item(0,addr_t'('h800));
       "bad_bid","duplicate_b","missing_b": t=make_item(1,addr_t'('h800));
       "unexpected_b": t=null;
