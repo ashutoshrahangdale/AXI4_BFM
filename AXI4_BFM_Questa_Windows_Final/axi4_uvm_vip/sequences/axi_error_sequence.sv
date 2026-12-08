@@ -108,7 +108,7 @@ endfunction
       "runstable": begin cfg.master_cfg.hold_r=1; t=make_item(0,addr_t'('h800)); end
       "bad_rid","normal_exokay": t=make_item(0,addr_t'('h800));
       "bad_bid","duplicate_b","missing_b": t=make_item(1,addr_t'('h800));
-      "unexpected_b": t=null;
+      "unexpected_b": begin cfg.master_cfg.hold_b=1; t=null; end
       default: `uvm_fatal("AXI_NEG_CASE",{"Unknown scenario: ",scenario})
     endcase
     tick(3);
@@ -117,6 +117,7 @@ endfunction
     cfg.master_cfg.inject=""; cfg.slave_cfg.inject="";
     pulse_reset();
     cfg.slave_cfg.hold_w=0; cfg.slave_cfg.hold_ar=0;
+    cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;
     tick(5);
   endtask
 endclass
