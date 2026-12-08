@@ -24,6 +24,7 @@ class axi_master_sequences #(`AXI_VIP_PARAMS);
       `AXI_SEQ_ENTRY(axi_different_id_out_of_order_seq)
       `AXI_SEQ_ENTRY(axi_simultaneous_read_write_seq)
       `AXI_SEQ_ENTRY(axi_backpressure_seq)
+      `AXI_SEQ_ENTRY(axi_medium_channel_stalls_seq)
       `AXI_SEQ_ENTRY(axi_random_ready_valid_seq)
       `AXI_SEQ_ENTRY(axi_random_traffic_seq)
       `AXI_SEQ_ENTRY(axi_exclusive_access_seq)
