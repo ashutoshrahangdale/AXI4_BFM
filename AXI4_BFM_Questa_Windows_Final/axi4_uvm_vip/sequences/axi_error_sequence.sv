@@ -127,8 +127,8 @@ endfunction
       if(scenario=="missing_rlast" && rsp.last_seen[rsp.beats()-1]!==1'b0)
         `uvm_error("AXI_NEG_RSP","Missing final RLAST was not recorded on the expected final beat")
 
-      // Reuse the same AXI ID immediately. This proves that the read queue,
-      // beat index and outstanding credit were released by the recovery path.
+      // Reuse the same AXI ID immediately. This verifies that the per-ID
+      // read queue and beat index were cleared by the recovery path.
       cfg.master_cfg.inject="";
       cfg.slave_cfg.inject="";
       transact(make_item(0,addr_t'('h800),t.id));
