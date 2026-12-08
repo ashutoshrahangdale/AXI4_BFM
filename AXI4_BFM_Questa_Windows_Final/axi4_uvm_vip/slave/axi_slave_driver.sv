@@ -186,7 +186,13 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
     item_t t;
     id_t id;
     logic [1:0] code;
-    if(b_sending) return;
+    if(b_sending) begin
+      if(cfg.inject=="bunstable" && !mutation && vif.mon_cb.BREADY===1'b0) begin
+        vif.BRESP<=vif.mon_cb.BRESP ^ 2'b01;
+        mutation=1;
+      end
+      return;
+    end
     b_index=select_slot(b_q);
     if (!mutation && (cfg.inject=="unexpected_b" || (cfg.inject=="duplicate_b" && b_completed) ||
         (cfg.inject=="early_b" && aw_q.size()!=0))) begin
@@ -222,7 +228,13 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
     int i;
     id_t id;
     bit last_bit;
-    if(r_sending) return;
+    if(r_sending) begin
+      if(cfg.inject=="runstable" && !mutation && vif.mon_cb.RREADY===1'b0) begin
+        vif.RDATA<=vif.mon_cb.RDATA ^ DATA_WIDTH'(1);
+        mutation=1;
+      end
+      return;
+    end
     if(r_locked>=0) r_index=(r_q[r_locked].due<=vif.mon_cb.cycle_no)?r_locked:-1;
     else r_index=select_slot(r_q,cfg.r_interleave && last_r_valid,last_r);
     if(!mutation && cfg.inject=="early_r" && vif.mon_cb.ARVALID===1) begin

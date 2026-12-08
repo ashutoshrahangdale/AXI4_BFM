@@ -87,17 +87,23 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
   protected task aw_loop();
     item_t tr=null;
     int unsigned gap=0;
-    bit sending=0;
+    bit sending=0, flipped=0;
     forever begin
       @(vif.mon_cb);
       if (vif.mon_cb.ARESETn !== 1'b1) continue;
       if (sending) begin
-        if (vif.mon_cb.AWREADY !== 1'b1) begin tr.addr_wait_cycles++; continue; end
+        if (vif.mon_cb.AWREADY !== 1'b1) begin
+          if (cfg.inject=="awunstable" && !flipped) begin
+            vif.AWADDR<=vif.mon_cb.AWADDR ^ ADDR_WIDTH'(1);
+            flipped=1;
+          end
+          tr.addr_wait_cycles++; continue;
+        end
         tr.addr_cycle=vif.mon_cb.cycle_no;
         pending_writes[tr.id].push_back(tr);
-        tr=null; sending=0;
+        tr=null; sending=0; flipped=0;
       end
-      if (tr==null && aw_cmd.try_get(tr)) gap=cfg.valid_delay(tr.aw_valid_delay);
+      if (tr==null && aw_cmd.try_get(tr)) begin gap=cfg.valid_delay(tr.aw_valid_delay); flipped=0; end
       if (tr==null || gap!=0) begin
         vif.AWVALID<=0;
         if (gap!=0) gap--;
@@ -189,17 +195,23 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
   protected task ar_loop();
     item_t tr=null;
     int unsigned gap=0;
-    bit sending=0;
+    bit sending=0, flipped=0;
     forever begin
       @(vif.mon_cb);
       if (vif.mon_cb.ARESETn !== 1'b1) continue;
       if (sending) begin
-        if (vif.mon_cb.ARREADY !== 1'b1) begin tr.addr_wait_cycles++; continue; end
+        if (vif.mon_cb.ARREADY !== 1'b1) begin
+          if (cfg.inject=="arunstable" && !flipped) begin
+            vif.ARADDR<=vif.mon_cb.ARADDR ^ ADDR_WIDTH'(1);
+            flipped=1;
+          end
+          tr.addr_wait_cycles++; continue;
+        end
         tr.addr_cycle=vif.mon_cb.cycle_no; tr.alloc_read(); pending_reads[tr.id].push_back(tr);
-        tr=null; sending=0;
+        tr=null; sending=0; flipped=0;
       end
       if (tr==null && read_credits_used < cfg.max_outstanding_reads && ar_cmd.try_get(tr)) begin
-        gap=cfg.valid_delay(tr.ar_valid_delay); read_credits_used++;
+        gap=cfg.valid_delay(tr.ar_valid_delay); read_credits_used++; flipped=0;
       end
       if (tr==null || gap!=0) begin
         vif.ARVALID<=0;

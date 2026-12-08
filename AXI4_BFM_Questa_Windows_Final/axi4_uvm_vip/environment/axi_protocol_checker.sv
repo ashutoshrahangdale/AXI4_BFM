@@ -6,7 +6,88 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
   typedef axi_util #(`AXI_VIP_ARGS) util_t;
   typedef util_t::id_t id_t;
   typedef util_t::addr_t addr_t;
+  typedef util_t::wide_t wide_t;
   typedef util_t::w_beat_t w_beat_t;
+  localparam int LANES = DATA_WIDTH/8;
+
+  // Independent checker-side AXI geometry oracle; separate from axi_util.
+  function automatic bit checker_legal_geometry(
+      input addr_t a, input logic [7:0] len, input logic [2:0] size,
+      input logic [1:0] burst, input logic exclusive_access);
+    wide_t start_addr, bytes_per_beat, beat_count, total_bytes;
+    wide_t aligned_start, wrap_base, low_addr, high_addr, max_addr;
+    if ($isunknown({a,len,size,burst,exclusive_access})) return 0;
+    if (size > $clog2(LANES)) return 0;
+    start_addr=wide_t'(a);
+    bytes_per_beat=wide_t'(1) << size;
+    beat_count=wide_t'(len)+wide_t'(1);
+    aligned_start=(start_addr/bytes_per_beat)*bytes_per_beat;
+    total_bytes=beat_count*bytes_per_beat;
+    case (burst)
+      2'b00: begin
+        if (len>8'd15) return 0;
+        low_addr=start_addr;
+        high_addr=aligned_start+bytes_per_beat-wide_t'(1);
+      end
+      2'b01: begin
+        low_addr=start_addr;
+        high_addr=aligned_start+total_bytes-wide_t'(1);
+      end
+      2'b10: begin
+        if (!(len inside {8'd1,8'd3,8'd7,8'd15})) return 0;
+        if ((start_addr%bytes_per_beat)!=0) return 0;
+        wrap_base=(start_addr/total_bytes)*total_bytes;
+        low_addr=wrap_base;
+        high_addr=wrap_base+total_bytes-wide_t'(1);
+      end
+      default: return 0;
+    endcase
+    if (exclusive_access) begin
+      if (len>8'd15 || total_bytes>wide_t'(128)) return 0;
+      if ((total_bytes & (total_bytes-wide_t'(1)))!=0) return 0;
+      if ((start_addr%total_bytes)!=0) return 0;
+    end
+    max_addr=(wide_t'(1)<<ADDR_WIDTH)-wide_t'(1);
+    if (high_addr>max_addr) return 0;
+    return ((low_addr>>12)==(high_addr>>12));
+  endfunction
+
+  function automatic logic [LANES-1:0] checker_beat_strobe(
+      input addr_t a, input logic [7:0] len, input logic [2:0] size,
+      input logic [1:0] burst, input int beat);
+    wide_t start_addr, bytes_per_beat, beat_count, total_bytes;
+    wide_t aligned_start, wrap_base, transfer_addr, aligned_transfer;
+    int lower_lane, upper_lane;
+    logic [LANES-1:0] lanes;
+    lanes='0;
+    if ($isunknown({a,len,size,burst}) || size>$clog2(LANES)) return lanes;
+    beat_count=wide_t'(len)+wide_t'(1);
+    if (beat<0 || wide_t'(beat)>=beat_count) return lanes;
+    start_addr=wide_t'(a);
+    bytes_per_beat=wide_t'(1)<<size;
+    aligned_start=(start_addr/bytes_per_beat)*bytes_per_beat;
+    total_bytes=beat_count*bytes_per_beat;
+    if (beat==0 || burst==2'b00) transfer_addr=start_addr;
+    else if (burst==2'b01) transfer_addr=aligned_start+wide_t'(beat)*bytes_per_beat;
+    else if (burst==2'b10) begin
+      wrap_base=(start_addr/total_bytes)*total_bytes;
+      transfer_addr=wrap_base+((start_addr-wrap_base+wide_t'(beat)*bytes_per_beat)%total_bytes);
+    end else return lanes;
+    aligned_transfer=(transfer_addr/bytes_per_beat)*bytes_per_beat;
+    lower_lane=int'(transfer_addr%wide_t'(LANES));
+    upper_lane=int'((aligned_transfer+bytes_per_beat-wide_t'(1))%wide_t'(LANES));
+    for(int lane=0;lane<LANES;lane++)
+      if(lane>=lower_lane && lane<=upper_lane) lanes[lane]=1'b1;
+    return lanes;
+  endfunction
+
+  function automatic bit checker_known_enabled_bytes(
+      input logic [DATA_WIDTH-1:0] data, input logic [LANES-1:0] byte_enable);
+    if($isunknown(byte_enable)) return 0;
+    for(int lane=0;lane<LANES;lane++)
+      if(byte_enable[lane]===1'b1 && $isunknown(data[8*lane +: 8])) return 0;
+    return 1;
+  endfunction
   typedef struct packed {
     id_t id; addr_t addr; logic [7:0] len; logic [2:0] size; logic [1:0] burst;
     logic lock; logic [3:0] cache; logic [2:0] prot; logic [3:0] region;
@@ -51,10 +132,10 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
     (bus.ARESETn===1'b0) |-> {bus.AWVALID,bus.WVALID,bus.ARVALID,bus.BVALID,bus.RVALID}===5'b0)
     else fail("AXI_P_RESET_VALID","All source VALIDs must be low during reset");
   a_aw_geometry: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.AWVALID |-> util_t::legal_geometry(bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,bus.AWLOCK))
+    bus.AWVALID |-> checker_legal_geometry(bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,bus.AWLOCK))
     else fail("AXI_P_AW_GEOM","Illegal AW size/burst/length/alignment/page/exclusive geometry");
   a_ar_geometry: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.ARVALID |-> util_t::legal_geometry(bus.ARADDR,bus.ARLEN,bus.ARSIZE,bus.ARBURST,bus.ARLOCK))
+    bus.ARVALID |-> checker_legal_geometry(bus.ARADDR,bus.ARLEN,bus.ARSIZE,bus.ARBURST,bus.ARLOCK))
     else fail("AXI_P_AR_GEOM","Illegal AR size/burst/length/alignment/page/exclusive geometry");
   a_aw_cache: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.AWVALID |-> util_t::legal_cache(bus.AWCACHE)) else fail("AXI_P_AW_CACHE","Reserved AWCACHE");
@@ -65,17 +146,28 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
                  bus.ARVALID,bus.ARREADY,bus.RVALID,bus.RREADY}))
     else fail("AXI_P_X_CONTROL","Unknown VALID or READY out of reset");
   a_aw_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.AWVALID |-> !$isunknown({bus.AWID,bus.AWPROT,bus.AWQOS,bus.AWREGION}))
-    else fail("AXI_P_X_CONTROL","Unknown AW sideband");
+    bus.AWVALID |-> (!$isunknown({bus.AWID,bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,
+                                  bus.AWLOCK,bus.AWCACHE,bus.AWPROT,bus.AWQOS,bus.AWREGION}) &&
+                     ((USER_WIDTH==0) || !$isunknown(bus.AWUSER))))
+    else fail("AXI_P_X_CONTROL","Unknown AW payload/sideband");
   a_ar_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.ARVALID |-> !$isunknown({bus.ARID,bus.ARPROT,bus.ARQOS,bus.ARREGION}))
-    else fail("AXI_P_X_CONTROL","Unknown AR sideband");
+    bus.ARVALID |-> (!$isunknown({bus.ARID,bus.ARADDR,bus.ARLEN,bus.ARSIZE,bus.ARBURST,
+                                  bus.ARLOCK,bus.ARCACHE,bus.ARPROT,bus.ARQOS,bus.ARREGION}) &&
+                     ((USER_WIDTH==0) || !$isunknown(bus.ARUSER))))
+    else fail("AXI_P_X_CONTROL","Unknown AR payload/sideband");
   a_w_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.WVALID |-> !$isunknown({bus.WLAST,bus.WSTRB})) else fail("AXI_P_X_CONTROL","Unknown WLAST/WSTRB");
+    bus.WVALID |-> (!$isunknown({bus.WLAST,bus.WSTRB}) &&
+                    checker_known_enabled_bytes(bus.WDATA,bus.WSTRB) &&
+                    ((USER_WIDTH==0) || !$isunknown(bus.WUSER))))
+    else fail("AXI_P_X_DATA","Unknown enabled WDATA byte, WSTRB, WLAST, or WUSER");
   a_b_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.BVALID |-> !$isunknown({bus.BID,bus.BRESP})) else fail("AXI_P_X_CONTROL","Unknown BID/BRESP");
+    bus.BVALID |-> (!$isunknown({bus.BID,bus.BRESP}) &&
+                    ((USER_WIDTH==0) || !$isunknown(bus.BUSER))))
+    else fail("AXI_P_X_CONTROL","Unknown BID/BRESP/BUSER");
   a_r_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
-    bus.RVALID |-> !$isunknown({bus.RID,bus.RLAST,bus.RRESP})) else fail("AXI_P_X_CONTROL","Unknown RID/RLAST/RRESP");
+    bus.RVALID |-> (!$isunknown({bus.RID,bus.RLAST,bus.RRESP}) &&
+                    ((USER_WIDTH==0) || !$isunknown(bus.RUSER))))
+    else fail("AXI_P_X_CONTROL","Unknown RID/RLAST/RRESP/RUSER");
 
   // Credit updated only after sampled handshakes. Consume prior-edge credit
   // before creating any new credit: same-edge early B/R is a violation.
@@ -114,6 +206,9 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
           if(!r_stalled) fail("AXI_P_R_UNEXPECTED",$sformatf("RVALID id=%h without a previously accepted AR",bus.RID));
         end else begin
           c=r_ready[bus.RID][0];
+          if (!checker_known_enabled_bytes(bus.RDATA,
+                checker_beat_strobe(c.d.addr,c.d.len,c.d.size,c.d.burst,int'(c.next_beat))))
+            fail("AXI_P_X_DATA",$sformatf("RID=%h beat=%0d contains X/Z in an active RDATA byte lane",bus.RID,c.next_beat));
           if(!r_stalled) begin
             a_rlast: assert(bus.RLAST === (c.next_beat==int'(c.d.len)))
               else fail("AXI_P_RLAST",$sformatf("RID=%h beat=%0d LEN=%0d bad RLAST",bus.RID,c.next_beat,c.d.len));
@@ -145,8 +240,8 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
         a_wlast: assert(w.last === (w_index==int'(d.len))) else begin
           fail("AXI_P_WLAST",$sformatf("AWID=%h beat=%0d AWLEN=%0d bad WLAST",d.id,w_index,d.len)); malformed_w=1;
         end
-        if(util_t::legal_geometry(d.addr,d.len,d.size,d.burst,d.lock)) begin
-          a_wstrb: assert((w.strb & ~util_t::beat_strobe(d.addr,d.len,d.size,d.burst,w_index)) === '0)
+        if(checker_legal_geometry(d.addr,d.len,d.size,d.burst,d.lock)) begin
+          a_wstrb: assert((w.strb & ~checker_beat_strobe(d.addr,d.len,d.size,d.burst,w_index)) === '0)
             else fail("AXI_P_WSTRB",$sformatf("AWID=%h beat=%0d uses lanes outside the transfer",d.id,w_index));
         end
         if(w_index==int'(d.len)) begin
@@ -171,6 +266,40 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
       end
     end
   end
+  initial begin : checker_math_self_test
+    logic [LANES-1:0] expected_lanes;
+    if (!checker_legal_geometry(addr_t'(12'h100),8'd0,3'd0,2'b01,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: legal single INCR rejected");
+    if (!checker_legal_geometry(addr_t'(12'hF00),8'hFF,3'd0,2'b01,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: legal 256-beat INCR ending at 4KB edge rejected");
+    if (checker_legal_geometry(addr_t'(12'hFFF),8'd1,3'd0,2'b01,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: 4KB-crossing INCR accepted");
+    if (!checker_legal_geometry(addr_t'(12'h00C),8'd3,3'd2,2'b10,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: legal aligned WRAP rejected");
+    if (checker_legal_geometry(addr_t'(12'h00E),8'd3,3'd2,2'b10,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: unaligned WRAP accepted");
+    if (checker_legal_geometry(addr_t'(12'h100),8'd16,3'd0,2'b00,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: 17-beat FIXED accepted");
+    if (checker_legal_geometry(addr_t'(12'h100),8'd0,3'd0,2'b11,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: reserved burst accepted");
+    if (!checker_legal_geometry(addr_t'(12'h002),8'd1,3'd0,2'b01,1'b1))
+      $fatal(1,"AXI_CHECKER_MATH: legal 2-byte exclusive rejected");
+    if (checker_legal_geometry(addr_t'(12'h001),8'd1,3'd0,2'b01,1'b1))
+      $fatal(1,"AXI_CHECKER_MATH: misaligned exclusive accepted");
+    if ($clog2(LANES)<7 &&
+        checker_legal_geometry(addr_t'(12'h100),8'd0,3'($clog2(LANES)+1),2'b01,1'b0))
+      $fatal(1,"AXI_CHECKER_MATH: transfer larger than bus accepted");
+    if (LANES==4) begin
+      expected_lanes='0; expected_lanes[1]=1'b1;
+      if (checker_beat_strobe(addr_t'(1),8'd1,3'd1,2'b01,0)!==expected_lanes)
+        $fatal(1,"AXI_CHECKER_MATH: unaligned first-beat byte lanes incorrect");
+      expected_lanes='0; expected_lanes[2]=1'b1; expected_lanes[3]=1'b1;
+      if (checker_beat_strobe(addr_t'(1),8'd1,3'd1,2'b01,1)!==expected_lanes)
+        $fatal(1,"AXI_CHECKER_MATH: incremented beat byte lanes incorrect");
+    end
+    $display("AXI_CHECKER_MATH_SELFTEST PASS DATA_WIDTH=%0d ADDR_WIDTH=%0d",DATA_WIDTH,ADDR_WIDTH);
+  end
+
   c_aw: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.AWVALID&&bus.AWREADY);
   c_last_w_stall: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.WVALID&&bus.WLAST&&!bus.WREADY);
   c_b: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.BVALID&&bus.BREADY);

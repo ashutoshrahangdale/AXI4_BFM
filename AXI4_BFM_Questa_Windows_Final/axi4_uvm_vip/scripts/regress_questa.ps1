@@ -51,7 +51,8 @@ $scriptPath=Join-Path $PSScriptRoot 'run_questa.ps1'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $negativeCases=@('4k','reserved','wrap_len','wrap_align','oversize','bad_len','cache','strobe',
     'early_wlast','missing_wlast','early_rlast','missing_rlast','early_b','early_r',
-    'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay')
+    'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay',
+    'awunstable','arunstable','bunstable','runstable')
 $positiveRuns=@(
     foreach ($test in @('axi_smoke_test','axi_directed_test','axi_protocol_test','axi_error_test','axi_reset_test')) {
         [pscustomobject]@{Test=$test; Seed=$Seeds[0]}
