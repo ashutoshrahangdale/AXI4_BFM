@@ -54,6 +54,6 @@ class axi_agent_config #(`AXI_VIP_PARAMS) extends uvm_object;
         max_pending_reads==0 || max_pending_writes==0 || w_buffer_beats<256 ||
         min_response_latency>max_response_latency || valid_delay_min>valid_delay_max ||
         !(error_response inside {AXI_SLVERR,AXI_DECERR}))
-      `uvm_fatal("AXI_CFG","Missing VIF or invalid outstanding/buffer/delay/error settings")
+      `uvm_fatal("AXI_CFG","Missing VIF or invalid outstanding/pending/buffer/delay/error settings")
   endfunction
 endclass
