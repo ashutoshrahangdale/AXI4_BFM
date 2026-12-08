@@ -166,6 +166,22 @@ endclass
       end
     end
     if(!seen) `uvm_fatal("AXI_RESET_COV","Could not reach data/multi reset state")
+    // Wait until the last AWVALID sample has cleared. The coverage sampler
+    // observes both live pins and the previous monitor-clock sample, so
+    // resetting on the AW handshake edge can be classified as "mixed".
+    seen=0;
+    for(int k=0;k<10;k++) begin
+      tick();
+      if(vif.mon_cb.AWVALID===0 && vif.mon_cb.ARVALID===0 &&
+         vif.mon_cb.WVALID===1 && vif.mon_cb.WREADY===0) begin
+        seen=1; break;
+      end
+    end
+    if(!seen) `uvm_fatal("AXI_RESET_COV","Could not isolate the stalled data channel after AW handshakes")
+    tick(2);
+    if(vif.mon_cb.AWVALID!==0 || vif.mon_cb.ARVALID!==0 ||
+       vif.mon_cb.WVALID!==1 || vif.mon_cb.WREADY!==0)
+      `uvm_fatal("AXI_RESET_COV","Data-only/multi state was not stable before reset")
     reset_and_check_aborts(2);
     cfg.slave_cfg.hold_w=0;
 
