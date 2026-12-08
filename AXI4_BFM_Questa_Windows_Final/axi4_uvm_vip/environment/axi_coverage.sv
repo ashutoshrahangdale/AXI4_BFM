@@ -149,6 +149,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   `uvm_component_param_utils(axi_coverage #(`AXI_VIP_ARGS))
   function new(string name,uvm_component parent);
     super.new(name,parent);
+    foreach(medium_stall_hits[i]) medium_stall_hits[i]=0;
     wr_req_imp=new("wr_req_imp",this); wr_data_imp=new("wr_data_imp",this); rd_req_imp=new("rd_req_imp",this);
     wr_imp=new("wr_imp",this); rd_imp=new("rd_imp",this); reset_imp=new("reset_imp",this);
     geometry=new; channels=new; strobes=new; one_hot_lane=new; outstanding=new;
