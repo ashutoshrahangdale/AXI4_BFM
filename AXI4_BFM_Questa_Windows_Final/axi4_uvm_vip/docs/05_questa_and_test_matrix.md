@@ -27,6 +27,7 @@ $env:UVM_HOME = 'C:\EDA\questa\verilog_src\uvm-1.2'
 .\run_questa.cmd -Test axi_error_test -Verbosity UVM_HIGH -Wave
 .\run_questa.cmd -Test axi_error_test -RunTag no_exclusive -PlusArgs +AXI_NO_EXCLUSIVE
 .\run_questa.cmd -Test axi_directed_test -DataWidth 64 -Seed 11 -CodeCoverage
+.\run_questa.cmd -Test axi_ingress_backpressure_test -DataWidth 64 -Seed 11
 # For an array of extra args, call the PowerShell entry point directly:
 .\scripts\run_questa.ps1 -Test axi_random_test -PlusArgs @('+AXI_ITEMS=256','+AXI_PRINT_TOPOLOGY')
 # Cover all four widths; compile once per width, preserve all failed logs:
@@ -106,6 +107,7 @@ urg -dir positive.vdb -report vdb_report
 | `axi_stress_test` | `axi_protocol_stress_seq` | Reach configured W8/R10 windows, mixed lengths/IDs and repeated reuse, no leaks at drain |
 | `axi_error_test` | `axi_exclusive_access_seq`, `axi_error_response_seq` | Success/failure/replacement/invalidation, all response codes in supported profile, per-beat mixed read errors and failed-write memory integrity |
 | `axi_reset_test` | `axi_reset_during_transaction_seq` | Startup, idle and six in-flight cases, typed aborts and immediate reuse, watched abort counts |
+| `axi_ingress_backpressure_test` | `axi_ingress_backpressure_seq` | Fill both bounded pending FIFOs with one on-wire credit, prove producer backpressure, reset with each queue full, verify one abort per request and successful post-reset traffic |
 | `axi_sequence_test` | e.g. `-Sequence axi_wrap_burst_seq` | Any of the 27 named sequences from above; complete/drain; use matching slave profile |
 | `-Topology SlaveDut` / `MasterDut` | `axi_slave_dut_smoke_test` / `axi_master_dut_test` | One independent external RTL ownership pattern each; demo target is restricted |
 | `-Negative <case>` | `axi_negative_test` with a single intentional violation | Exactly one expected tagged diagnostic below, no unrelated UVM error/fatal |
