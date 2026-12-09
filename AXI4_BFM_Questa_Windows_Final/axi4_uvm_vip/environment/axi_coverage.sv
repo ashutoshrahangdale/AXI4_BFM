@@ -26,6 +26,9 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   int unsigned duplex_addr,duplex_data,duplex_resp,stall_hits[5];
   int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits;
   int unsigned medium_stall_hits[5]; // AW, W, B, AR, R; counted on completing handshake
+  int unsigned addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits;
+  int unsigned write_user_zero_hits,write_user_nonzero_hits,write_user_unknown_hits;
+  int unsigned response_user_zero_hits,response_user_nonzero_hits,response_user_unknown_hits;
 
   covergroup geometry with function sample(bit wr, int burst, int beats, int size, int width,
       bit unaligned, bit edge4k, bit narrow, int addr_class, int cache, int prot, int qos,
@@ -205,6 +208,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     geometry.sample(t.is_write,int'(t.burst),t.beats(),int'(t.size),DATA_WIDTH,
        (t.addr%(1<<t.size))!=0,(hi%4096)==4095,t.size<MAX_SIZE,ac,int'(t.cache),int'(t.prot),
        int'(t.qos),int'(t.region),t.lock,wt.num()!=0 && rt.num()!=0,t.addr_user!='0);
+    if(USER_WIDTH!=0) begin
+      if($isunknown(t.addr_user)) addr_user_unknown_hits++;
+      else if(t.addr_user=='0) addr_user_zero_hits++;
+      else addr_user_nonzero_hits++;
+    end
   endfunction
   function void write_axi_cov_wr_req(item_t t); request_obs(t); endfunction
   function void write_axi_cov_rd_req(item_t t); request_obs(t); endfunction
@@ -230,6 +238,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
       if($onehot(s)) for(int j=0;j<LANES;j++) if(s[j]) one_hot_lane.sample(j);
       relative_mask=(s=='0)?0:((s==mask)?1:2);
       strobes.sample(pattern,relative_mask,int'(t.size),i>0 && s!=t.strb[i-1],t.beats()>1,t.data_user[i]!='0);
+      if(USER_WIDTH!=0) begin
+        if($isunknown(t.data_user[i])) write_user_unknown_hits++;
+        else if(t.data_user[i]=='0) write_user_zero_hits++;
+        else write_user_nonzero_hits++;
+      end
     end
   endfunction
   function void response_obs(item_t t);
@@ -256,8 +269,14 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     origin=t.addr_cycle;
     if(t.is_write && t.beat_cycles[t.beats()-1]>origin) origin=t.beat_cycles[t.beats()-1];
     latency=int'(t.response_cycle-origin);
-    foreach(t.resp[i]) if(!$isunknown(t.resp[i]))
+    foreach(t.resp[i]) if(!$isunknown(t.resp[i])) begin
       completions.sample(t.is_write,int'(t.resp[i]),t.lock,latency,t.resp_wait_cycles!=0,p.same_id,other_id,ooo,t.resp_user[i]!='0);
+      if(USER_WIDTH!=0 && i<t.resp_user.size()) begin
+        if($isunknown(t.resp_user[i])) response_user_unknown_hits++;
+        else if(t.resp_user[i]=='0) response_user_zero_hits++;
+        else response_user_nonzero_hits++;
+      end
+    end
   endfunction
   function void write_axi_cov_wr(item_t t); response_obs(t); endfunction
   function void write_axi_cov_rd(item_t t); response_obs(t); endfunction
@@ -320,5 +339,9 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     `uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d stall cycles AW/W/B/AR/R=%p",
       aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,stall_hits),UVM_LOW)
     `uvm_info("AXI_COV_MEDIUM_STALLS",$sformatf("medium-stall handshakes AW/W/B/AR/R=%p",medium_stall_hits),UVM_LOW)
+    `uvm_info("AXI_COV_USER",$sformatf("address zero/nonzero/unknown=%0d/%0d/%0d write=%0d/%0d/%0d response=%0d/%0d/%0d",
+      addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits,
+      write_user_zero_hits,write_user_nonzero_hits,write_user_unknown_hits,
+      response_user_zero_hits,response_user_nonzero_hits,response_user_unknown_hits),UVM_LOW)
   endfunction
 endclass
