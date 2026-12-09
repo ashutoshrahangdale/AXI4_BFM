@@ -75,6 +75,8 @@ endclass
     super.check_phase(phase);
     if(env.coverage!=null && env.coverage.reset_hits<8)
       `uvm_error("AXI_TEST_GOAL","Expected startup, idle, and all six in-transaction resets")
+    if(env.coverage!=null && env.coverage.reset_response_zero_hits==0)
+      `uvm_error("AXI_TEST_GOAL","Expected reset immediately after the final response handshake (response channel / zero outstanding)")
     if(env.scoreboard!=null && (env.scoreboard.wr_aborted==0 || env.scoreboard.rd_aborted==0))
       `uvm_error("AXI_TEST_GOAL","Expected bus-level write and read aborts")
   endfunction
