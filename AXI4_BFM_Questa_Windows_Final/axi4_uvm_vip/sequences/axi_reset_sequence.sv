@@ -216,7 +216,7 @@ endclass
     submit(t);
     take(rsp,t.get_transaction_id());
     expect_code(rsp,AXI_OKAY);
-    if(rsp.aborted) \`uvm_error("AXI_RESET_COV","Completed response was unexpectedly marked aborted")
+    if(rsp.aborted) `uvm_error("AXI_RESET_COV","Completed response was unexpectedly marked aborted")
     pulse_reset();
     tick(5);
     round_trip(make_item(1,addr_t'('h6c80),id_t'(0)));
