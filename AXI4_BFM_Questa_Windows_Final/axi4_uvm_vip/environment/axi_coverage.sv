@@ -99,13 +99,20 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     option.per_instance=1;
     direction: coverpoint wr;
     live_count: coverpoint depth { bins one={1}; bins two_three={[2:3]}; bins four_seven={[4:7]}; bins eight_plus={[8:$]}; }
-    unique_ids: coverpoint distinct { bins one={1}; bins two_three={[2:3]}; bins four_plus={[4:$]}; }
+    unique_ids: coverpoint distinct {
+      bins one={1}; bins two_three={[2:3]}; bins four_plus={[4:$]};
+      // A one-bit ID can represent only two distinct values (0 and 1).
+      ignore_bins four_plus_unavailable = {[4:$]} iff (ID_WIDTH==1);
+    }
     id_value: coverpoint id_group { bins named_ids[]={[0:LOW_ID_MAX]}; bins higher=default; }
     same_id_active: coverpoint same_id;
     reused_id: coverpoint reuse;
     reached_limit: coverpoint limit;
     id_depth: cross id_value,live_count;
-    direction_unique: cross direction,unique_ids;
+    direction_unique: cross direction,unique_ids {
+      // Exclude the two direction x four_plus bins for the one-bit-ID profile.
+      ignore_bins four_plus_unavailable = binsof(unique_ids.four_plus) iff (ID_WIDTH==1);
+    }
   endgroup
   covergroup completions with function sample(bit wr,int response,bit lock,int latency,bit stalled,
                                              bit same_id,bit another_id,bit overtook,bit user_nonzero);
@@ -140,7 +147,13 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
       bins idle={0}; bins address={1}; bins data_ch={2}; bins response_ch={3}; bins mixed={4};
     }
     depth: coverpoint n iff(asserted) { bins zero={0}; bins one={1}; bins multi={[2:$]}; }
-    condition_depth: cross condition,depth;
+    condition_depth: cross condition,depth {
+      // A valid B/R response cannot exist after all corresponding requests
+      // have retired. This combination is an unsolicited-response state,
+      // covered by the separate negative checker campaign rather than reset-positive coverage.
+      ignore_bins response_without_outstanding =
+        binsof(condition.response_ch) && binsof(depth.zero);
+    }
   endgroup
   covergroup negative_policy with function sample(int scenario);
     option.per_instance=1;
