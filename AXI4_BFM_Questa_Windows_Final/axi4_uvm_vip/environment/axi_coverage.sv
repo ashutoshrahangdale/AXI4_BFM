@@ -55,7 +55,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     address_user: coverpoint user_nonzero {
       bins zero={0}; bins nonzero={1};
       // Sample normally, but remove the USER bins from the metric when USER is disabled.
-      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     burst_direction: cross kind,direction;
     burst_length: cross kind,length {
@@ -97,7 +97,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     beat_changes: coverpoint changed iff(multiple_beats);
     write_user: coverpoint user_nonzero {
       bins zero={0}; bins nonzero={1};
-      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     strobe_size: cross relative,sz {ignore_bins byte_subset=binsof(relative.subset) && binsof(sz) intersect {0};}
   endgroup
@@ -112,17 +112,16 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     unique_ids: coverpoint distinct {
       bins one={1}; bins two_three={[2:3]}; bins four_plus={[4:$]};
       // A one-bit ID can represent only two distinct values (0 and 1).
-      ignore_bins four_plus_unavailable = {[4:$]} iff (ID_WIDTH==1);
+      ignore_bins four_plus_unavailable = {[4:$]} with (ID_WIDTH == 1);
     }
     id_value: coverpoint id_group { bins named_ids[]={[0:LOW_ID_MAX]}; bins higher=default; }
     same_id_active: coverpoint same_id;
     reused_id: coverpoint reuse;
     reached_limit: coverpoint limit;
     id_depth: cross id_value,live_count;
-    direction_unique: cross direction,unique_ids {
-      // Exclude the two direction x four_plus bins for the one-bit-ID profile.
-      ignore_bins four_plus_unavailable = binsof(unique_ids.four_plus) iff (ID_WIDTH==1);
-    }
+    // Cross only the regular bins of unique_ids; the parameter-qualified ignore bin above
+    // removes four_plus from this cross only for the one-bit-ID specialization.
+    direction_unique: cross direction,unique_ids;
   endgroup
   covergroup completions with function sample(bit wr,int response,bit lock,int latency,bit stalled,
                                              bit same_id,bit another_id,bit overtook,bit user_nonzero);
@@ -137,7 +136,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     reordered: coverpoint overtook;
     response_user: coverpoint user_nonzero {
       bins zero={0}; bins nonzero={1};
-      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     response_direction: cross direction,code;
     exclusive_response: cross exclusive,code { ignore_bins normal_exokay=binsof(exclusive) intersect {0} && binsof(code.exokay); }
