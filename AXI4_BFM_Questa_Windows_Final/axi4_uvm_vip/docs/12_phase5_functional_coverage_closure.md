@@ -31,8 +31,8 @@ The 19/19 ingress_queue bins were already covered in all 12 reports.
 
 ## Coverage changes committed on this branch
 
-1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user now have explicit zero/nonzero bins with conditional ignore_bins when USER_WIDTH==0. The prior coverpoint-level iff(USER_WIDTH!=0) prevented sampling but left two bins in the coverage denominator. The one-bit placeholder remains tied to zero and is not treated as a user-visible sideband.
-2. **ID_WIDTH=1 applicability:** the four-plus distinct-ID bin and the two direction/four-plus cross bins are ignored only when ID_WIDTH==1. The remaining one- and two/three-ID bins and same-ID depth behavior remain measurable.
+1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user use parameter-qualified `ignore_bins ... with (USER_WIDTH == 0)`. The `with` expression filters the ignored value set at elaboration, so the zero/nonzero bins remain active when USER_WIDTH is nonzero and are excluded only when USER_WIDTH is zero. The one-bit placeholder remains tied to zero and is not treated as a user-visible sideband.
+2. **ID_WIDTH=1 applicability:** the `four_plus` distinct-ID bin uses a parameter-qualified `ignore_bins ... with (ID_WIDTH == 1)`. The direction/unique-ID cross is built from the remaining regular bins, so the four-plus cross combinations disappear only when that source bin is excluded. The remaining one- and two/three-ID bins and same-ID depth behavior remain measurable.
 3. **Reset response/zero bin:** this bin is reachable. The coverage sampler includes the previous clocking-block sample, so a B response may handshake and retire the final request immediately before reset asserts. The reset coverage sequence now completes a final write response and requests reset immediately afterward to hit this bin. It is not waived.
 4. **Directed reset test:** the reset-coverage sequence now completes a final B response and immediately requests reset, exercising response-channel/zero-outstanding reset coverage without manufacturing an unsolicited response.
 5. **Directed USER test:** axi_user_sideband_coverage_seq drives zero and nonzero values and checks AWUSER, WUSER, ARUSER, BUSER and RUSER end-to-end. It is registered in axi_master_sequences.sv and included in axi_directed_test. It skips when USER_WIDTH=0.
@@ -47,7 +47,7 @@ Run from axi4_uvm_vip to compile and exercise all three parameter profiles at DA
 
     .\scripts\regress_parameterization.ps1 -Widths 32 -Seeds 11
 
-This is a 36-simulation compile/smoke gate: 3 profiles × 12 positive test invocations. It must pass before starting the full Phase 5 campaign.
+This is a 24-simulation compile/smoke gate: 3 profiles × 8 positive test invocations. It must pass before starting the full Phase 5 campaign.
 
 ### Full Phase 5 regression
 
