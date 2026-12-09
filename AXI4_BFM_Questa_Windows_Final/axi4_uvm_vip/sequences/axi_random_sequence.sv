@@ -45,6 +45,98 @@ endclass
   endtask
 endclass
 
+
+ 
+// Directed end-to-end USER sideband check. Toggle USER metadata on AW/AR,
+// W, B and R so both zero and nonzero bins must be observed by the passive
+// monitor and the functional coverage subscriber.
+`AXI_SEQUENCE_BEGIN(axi_user_sideband_coverage_seq,axi_base_sequence)
+  task wait_aw_user(user_t expected_user);
+    bit found;
+    found=0;
+    for(int k=0;k<200;k++) begin
+      tick();
+      if(vif.mon_cb.AWVALID===1 && vif.mon_cb.AWREADY===1) begin
+        if(vif.mon_cb.AWUSER !== expected_user)
+          `uvm_error("AXI_USER_COV",$sformatf("AWUSER=%h expected=%h",vif.mon_cb.AWUSER,expected_user))
+        found=1; break;
+      end
+    end
+    if(!found) `uvm_fatal("AXI_USER_COV","AW handshake did not occur")
+  endtask
+
+  task wait_w_user_stalled(user_t expected_user);
+    bit found;
+    found=0;
+    for(int k=0;k<200;k++) begin
+      tick();
+      if(vif.mon_cb.WVALID===1 && vif.mon_cb.WREADY===0) begin
+        if(vif.mon_cb.WUSER !== expected_user)
+          `uvm_error("AXI_USER_COV",$sformatf("WUSER=%h expected=%h",vif.mon_cb.WUSER,expected_user))
+        found=1; break;
+      end
+    end
+    if(!found) `uvm_fatal("AXI_USER_COV","W did not reach the expected stalled state")
+  endtask
+
+  task wait_ar_user(user_t expected_user);
+    bit found;
+    found=0;
+    for(int k=0;k<200;k++) begin
+      tick();
+      if(vif.mon_cb.ARVALID===1 && vif.mon_cb.ARREADY===1) begin
+        if(vif.mon_cb.ARUSER !== expected_user)
+          `uvm_error("AXI_USER_COV",$sformatf("ARUSER=%h expected=%h",vif.mon_cb.ARUSER,expected_user))
+        found=1; break;
+      end
+    end
+    if(!found) `uvm_fatal("AXI_USER_COV","AR handshake did not occur")
+  endtask
+
+  task body();
+    item_t t,rsp;
+    user_t expected_user,old_buser,old_ruser;
+    after_reset();
+    if(USER_WIDTH==0) begin
+      `uvm_info("AXI_USER_COV","USER_WIDTH=0: sideband test is not applicable",UVM_LOW)
+      return;
+    end
+    old_buser=cfg.slave_cfg.buser_pattern;
+    old_ruser=cfg.slave_cfg.ruser_pattern;
+    for(int mode=0;mode<2;mode++) begin
+      expected_user=(mode==0)?user_t'('0):user_t'('1);
+      cfg.slave_cfg.buser_pattern=expected_user;
+      cfg.slave_cfg.ruser_pattern=expected_user;
+
+      // Hold WREADY low long enough to check WUSER before the data handshake.
+      cfg.slave_cfg.hold_w=1;
+      t=make_item(1,addr_t'('h7800+LANES*mode),id_t'(mode),1,FULL_SIZE,AXI_INCR,byte'(8'hd0+mode));
+      t.addr_user=expected_user;
+      t.data_user[0]=expected_user;
+      submit(t);
+      wait_aw_user(expected_user);
+      wait_w_user_stalled(expected_user);
+      cfg.slave_cfg.hold_w=0;
+      take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+      if(rsp.resp_user.size()!=1 || rsp.resp_user[0]!==expected_user)
+        `uvm_error("AXI_USER_COV","BUSER did not match the configured zero/nonzero pattern")
+
+      t=make_item(0,addr_t'('h7800+LANES*mode),id_t'(mode),1);
+      t.addr_user=expected_user;
+      submit(t);
+      wait_ar_user(expected_user);
+      take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+      if(rsp.resp_user.size()!=rsp.beats())
+        `uvm_error("AXI_USER_COV","RUSER response array has an unexpected size")
+      else foreach(rsp.resp_user[i]) if(rsp.resp_user[i]!==expected_user)
+        `uvm_error("AXI_USER_COV",$sformatf("RUSER beat %0d did not match the configured pattern",i))
+    end
+    cfg.slave_cfg.hold_w=0;
+    cfg.slave_cfg.buser_pattern=old_buser;
+    cfg.slave_cfg.ruser_pattern=old_ruser;
+  endtask
+endclass
+
 `AXI_SEQUENCE_BEGIN(axi_attribute_randomization_seq,axi_base_sequence)
   task body();
     logic [3:0] enc[10]='{0,1,2,3,6,7,10,11,14,15};

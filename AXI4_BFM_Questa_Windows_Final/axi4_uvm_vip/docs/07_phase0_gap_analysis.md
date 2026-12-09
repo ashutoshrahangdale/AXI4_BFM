@@ -28,7 +28,7 @@ The Phase 1 work preserves this architecture and strengthens the checker; it is 
 | GAP-03 | Only W-channel payload instability had a dedicated negative mutation. | `environment/axi_protocol_checker.sv`, `master/axi_master_driver.sv`, `slave/axi_slave_driver.sv`, `sequences/axi_error_sequence.sv` | Add AW, AR, B, and R instability cases, retaining W. |
 | GAP-04 | The `oversize` negative scenario also selected the reserved burst encoding, so it did not isolate the size violation. | `sequences/axi_error_sequence.sv` | Make the oversize case use a legal INCR encoding and an invalid size. |
 | GAP-05 | Master read-response collection completed on RLAST, but did not independently bound completion by the expected beat count when RLAST was missing. | `master/axi_master_driver.sv` | Phase 2 driver hardening; intentionally not changed in Phase 1. |
-| GAP-06 | Master ingress mailboxes are unbounded while on-wire outstanding credits are bounded. This is documented but lacks an explicit configurable admission policy. | `master/axi_master_driver.sv`, `docs/03_architecture.md` | Phase 2 resource/backpressure policy. |
+| GAP-06 | Master ingress mailboxes were unbounded while on-wire outstanding credits were bounded. | `master/axi_master_driver.sv`, `docs/03_architecture.md` | Phase 3 adds independent `max_pending_reads/writes`, reset-aware queue-full backpressure, occupancy reporting and directed full/reset tests; Questa validation is tracked in `docs/10_phase3_master_ingress_backpressure.md`. |
 
 ## 3. Existing validation evidence (as documented)
 

@@ -24,7 +24,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   protected bit prior_r_valid;
   int unsigned peak_writes,peak_reads,peak_write_ids,peak_read_ids,b_overtakes,r_overtakes,r_interleaves;
   int unsigned duplex_addr,duplex_data,duplex_resp,stall_hits[5];
-  int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits;
+  int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits,reset_response_zero_hits;
+  int unsigned medium_stall_hits[5]; // AW, W, B, AR, R; counted on completing handshake
+  int unsigned addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits;
+  int unsigned write_user_zero_hits,write_user_nonzero_hits,write_user_unknown_hits;
+  int unsigned response_user_zero_hits,response_user_nonzero_hits,response_user_unknown_hits;
 
   covergroup geometry with function sample(bit wr, int burst, int beats, int size, int width,
       bit unaligned, bit edge4k, bit narrow, int addr_class, int cache, int prot, int qos,
@@ -48,7 +52,10 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     axregion: coverpoint region { bins region_values[]={[0:15]}; }
     exclusive: coverpoint lock;
     concurrent_access: coverpoint concurrent_rw;
-    address_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    address_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
+      bins zero={0}; bins nonzero={1};
+    }
     burst_direction: cross kind,direction;
     burst_length: cross kind,length {
       ignore_bins fixed_long=binsof(kind.fixed_b) && (binsof(length.long_b)||binsof(length.max_b));
@@ -87,7 +94,10 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     relative: coverpoint relative_mask {bins zero={0}; bins all_legal={1}; bins subset={2};}
     sz: coverpoint size { bins values[]={[0:MAX_SIZE]}; }
     beat_changes: coverpoint changed iff(multiple_beats);
-    write_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    write_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
+      bins zero={0}; bins nonzero={1};
+    }
     strobe_size: cross relative,sz {ignore_bins byte_subset=binsof(relative.subset) && binsof(sz) intersect {0};}
   endgroup
   covergroup one_hot_lane with function sample(int n);
@@ -98,13 +108,28 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     option.per_instance=1;
     direction: coverpoint wr;
     live_count: coverpoint depth { bins one={1}; bins two_three={[2:3]}; bins four_seven={[4:7]}; bins eight_plus={[8:$]}; }
-    unique_ids: coverpoint distinct { bins one={1}; bins two_three={[2:3]}; bins four_plus={[4:$]}; }
+    // The maximum possible number of distinct IDs is 2**ID_WIDTH.
+    // Bins are created only for representable counts, so ID_WIDTH=1
+    // naturally has bins 1 and 2 and wider IDs include higher counts.
+    unique_ids: coverpoint distinct {
+      bins one={1};
+      bins two_three={[2:3]};
+    }
+    // Four-or-more distinct IDs are impossible with a one-bit ID. Keep this
+    // metric separate so its weight can be set to zero only for that profile.
+    four_plus_ids: coverpoint distinct {
+      option.weight = (ID_WIDTH > 1) ? 1 : 0;
+      bins four_plus={[4:$]};
+    }
     id_value: coverpoint id_group { bins named_ids[]={[0:LOW_ID_MAX]}; bins higher=default; }
     same_id_active: coverpoint same_id;
     reused_id: coverpoint reuse;
     reached_limit: coverpoint limit;
     id_depth: cross id_value,live_count;
     direction_unique: cross direction,unique_ids;
+    direction_four_plus: cross direction,four_plus_ids {
+      option.weight = (ID_WIDTH > 1) ? 1 : 0;
+    }
   endgroup
   covergroup completions with function sample(bit wr,int response,bit lock,int latency,bit stalled,
                                              bit same_id,bit another_id,bit overtook,bit user_nonzero);
@@ -117,7 +142,10 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     same_id_active: coverpoint same_id;
     different_id_active: coverpoint another_id;
     reordered: coverpoint overtook;
-    response_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    response_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
+      bins zero={0}; bins nonzero={1};
+    }
     response_direction: cross direction,code;
     exclusive_response: cross exclusive,code { ignore_bins normal_exokay=binsof(exclusive) intersect {0} && binsof(code.exokay); }
     same_id_completion: cross direction,same_id_active;
@@ -148,6 +176,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   `uvm_component_param_utils(axi_coverage #(`AXI_VIP_ARGS))
   function new(string name,uvm_component parent);
     super.new(name,parent);
+    foreach(medium_stall_hits[i]) medium_stall_hits[i]=0;
     wr_req_imp=new("wr_req_imp",this); wr_data_imp=new("wr_data_imp",this); rd_req_imp=new("rd_req_imp",this);
     wr_imp=new("wr_imp",this); rd_imp=new("rd_imp",this); reset_imp=new("reset_imp",this);
     geometry=new; channels=new; strobes=new; one_hot_lane=new; outstanding=new;
@@ -190,6 +219,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     geometry.sample(t.is_write,int'(t.burst),t.beats(),int'(t.size),DATA_WIDTH,
        (t.addr%(1<<t.size))!=0,(hi%4096)==4095,t.size<MAX_SIZE,ac,int'(t.cache),int'(t.prot),
        int'(t.qos),int'(t.region),t.lock,wt.num()!=0 && rt.num()!=0,t.addr_user!='0);
+    if(USER_WIDTH!=0) begin
+      if($isunknown(t.addr_user)) addr_user_unknown_hits++;
+      else if(t.addr_user=='0) addr_user_zero_hits++;
+      else addr_user_nonzero_hits++;
+    end
   endfunction
   function void write_axi_cov_wr_req(item_t t); request_obs(t); endfunction
   function void write_axi_cov_rd_req(item_t t); request_obs(t); endfunction
@@ -215,6 +249,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
       if($onehot(s)) for(int j=0;j<LANES;j++) if(s[j]) one_hot_lane.sample(j);
       relative_mask=(s=='0)?0:((s==mask)?1:2);
       strobes.sample(pattern,relative_mask,int'(t.size),i>0 && s!=t.strb[i-1],t.beats()>1,t.data_user[i]!='0);
+      if(USER_WIDTH!=0) begin
+        if($isunknown(t.data_user[i])) write_user_unknown_hits++;
+        else if(t.data_user[i]=='0) write_user_zero_hits++;
+        else write_user_nonzero_hits++;
+      end
     end
   endfunction
   function void response_obs(item_t t);
@@ -241,8 +280,14 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     origin=t.addr_cycle;
     if(t.is_write && t.beat_cycles[t.beats()-1]>origin) origin=t.beat_cycles[t.beats()-1];
     latency=int'(t.response_cycle-origin);
-    foreach(t.resp[i]) if(!$isunknown(t.resp[i]))
+    foreach(t.resp[i]) if(!$isunknown(t.resp[i])) begin
       completions.sample(t.is_write,int'(t.resp[i]),t.lock,latency,t.resp_wait_cycles!=0,p.same_id,other_id,ooo,t.resp_user[i]!='0);
+      if(USER_WIDTH!=0 && i<t.resp_user.size()) begin
+        if($isunknown(t.resp_user[i])) response_user_unknown_hits++;
+        else if(t.resp_user[i]=='0) response_user_zero_hits++;
+        else response_user_nonzero_hits++;
+      end
+    end
   endfunction
   function void write_axi_cov_wr(item_t t); response_obs(t); endfunction
   function void write_axi_cov_rd(item_t t); response_obs(t); endfunction
@@ -258,6 +303,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
        (vif.mon_cb.RVALID===1 && vif.mon_cb.RLAST===1));
     conditions=($countones({a,d,r})>1)?4:(a?1:(d?2:(r?3:0)));
     resets.sample(asserted,conditions,wt.num()+rt.num());
+    if(asserted && conditions==3 && (wt.num()+rt.num())==0) reset_response_zero_hits++;
     if(asserted) begin
       reset_hits++; wt.delete(); rt.delete(); wids.delete(); rids.delete(); wseen.delete(); rseen.delete();
     end
@@ -279,6 +325,9 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
         lead_order=(stall[i]>0)?2:((prev_ready_only[i])?1:0);
         channels.sample(i,int'({vld[i],rdy[i]}),int'(stall[i]),lead_order,xfer[i],prev_hs[i],i<3,
           |vld[4:3] && |vld[2:0],|(vld&~rdy));
+        // The channel_stalls cross samples the accumulated stall length on
+        // the handshake cycle. Track the exact medium bin for test closure.
+        if(xfer[i] && stall[i]>=8 && stall[i]<=15) medium_stall_hits[i]++;
         if(vld[i] && !rdy[i]) begin stall[i]++; stall_hits[i]++; end else stall[i]=0;
         prev_hs[i]=xfer[i]; prev_ready_only[i]=rdy[i]&&!vld[i];
       end
@@ -299,7 +348,12 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     `uvm_info("AXI_COV_SUMMARY",$sformatf("peaks W/R=%0d/%0d distinct W/R=%0d/%0d B/R overtakes=%0d/%0d R interleaves=%0d duplex AWAR/WR/BR=%0d/%0d/%0d, stalled LAST W/R=%0d/%0d",
       peak_writes,peak_reads,peak_write_ids,peak_read_ids,b_overtakes,r_overtakes,r_interleaves,
       duplex_addr,duplex_data,duplex_resp,last_w_stalls,last_r_stalls),UVM_LOW)
-    `uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d stall cycles AW/W/B/AR/R=%p",
-      aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,stall_hits),UVM_LOW)
+`uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d response-zero resets=%0d stall cycles AW/W/B/AR/R=%p",
+      aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,reset_response_zero_hits,stall_hits),UVM_LOW)
+    `uvm_info("AXI_COV_MEDIUM_STALLS",$sformatf("medium-stall handshakes AW/W/B/AR/R=%p",medium_stall_hits),UVM_LOW)
+    `uvm_info("AXI_COV_USER",$sformatf("address zero/nonzero/unknown=%0d/%0d/%0d write=%0d/%0d/%0d response=%0d/%0d/%0d",
+      addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits,
+      write_user_zero_hits,write_user_nonzero_hits,write_user_unknown_hits,
+      response_user_zero_hits,response_user_nonzero_hits,response_user_unknown_hits),UVM_LOW)
   endfunction
 endclass

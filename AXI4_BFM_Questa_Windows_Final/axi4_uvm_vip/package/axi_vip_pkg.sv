@@ -39,6 +39,7 @@ package axi_vip_pkg;
   `include "axi_random_sequence.sv"
   `include "axi_error_sequence.sv"
   `include "axi_reset_sequence.sv"
+  `include "axi_ingress_sequence.sv"
   `include "axi_master_sequences.sv"
   `include "axi_slave_sequences.sv"
 endpackage

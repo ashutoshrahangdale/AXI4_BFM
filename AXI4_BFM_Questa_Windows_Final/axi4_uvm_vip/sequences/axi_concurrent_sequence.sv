@@ -112,7 +112,7 @@ endclass
 endclass
 
 
-// Deterministically exercise the medium-stall cross bin on AW, AR, B and R.
+// Deterministically exercise the medium-stall cross bin on AW, W, AR, B and R.
 // Eleven sampled stall cycles place each handshake in the [8:15] coverage bin.
 `AXI_SEQUENCE_BEGIN(axi_medium_channel_stalls_seq,axi_base_sequence)
   task body();
@@ -142,6 +142,32 @@ endclass
     if(!seen) `uvm_fatal("AXI_COV_STALL","AR did not enter the held state")
     repeat(10) tick();
     cfg.slave_cfg.hold_ar=0;
+    take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
+
+    // W-channel medium stall: AW is accepted independently while the
+    // slave deliberately deasserts WREADY. Hold the first W beat for eleven
+    // sampled stall cycles so its completion lands in the [8:15] bin.
+    cfg.slave_cfg.hold_w=1;
+    t=make_item(1,addr_t'('h6100),id_t'(0));
+    submit(t); seen=0;
+    begin
+      bit aw_seen;
+      aw_seen=0;
+      for(int k=0;k<100;k++) begin
+        tick();
+        if(vif.mon_cb.AWVALID===1 && vif.mon_cb.AWREADY===1) aw_seen=1;
+        if(aw_seen && vif.mon_cb.WVALID===1 && vif.mon_cb.WREADY===0) begin
+          seen=1; break;
+        end
+      end
+    end
+    if(!seen) `uvm_fatal("AXI_COV_STALL","W did not enter the held state after its AW handshake")
+    repeat(10) begin
+      tick();
+      if(vif.mon_cb.WVALID!==1 || vif.mon_cb.WREADY!==0)
+        `uvm_fatal("AXI_COV_STALL","WVALID/WREADY did not remain stalled for the required medium window")
+    end
+    cfg.slave_cfg.hold_w=0;
     take(rsp,t.get_transaction_id()); expect_code(rsp,AXI_OKAY);
 
     cfg.master_cfg.hold_b=1;

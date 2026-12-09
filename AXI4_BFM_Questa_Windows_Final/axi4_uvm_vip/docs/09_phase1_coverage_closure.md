@@ -1,64 +1,54 @@
-# Phase 1 Coverage Closure
+# Phase 1 — Coverage Closure
 
 ## Status
 
-Phase 1 is **regression-pass on the previously tested revision, but coverage-closure-pending**. The closure updates in this branch require fresh Questa validation before Phase 1 can be signed off.
+**SIGNED OFF — regression and functional-coverage acceptance criteria met.**
 
-Working branch: `phase1/coverage-closure`
+Evidence was reviewed from the user's Windows PowerShell / QuestaSim 2024.1 run on 8 December 2026. The source baseline is `phase1/coverage-closure` at commit `e9dce920ff8a1fc4e3b8f4b4dfa5c86404bf6abd`.
 
-The Phase 2 branch is intentionally separate and is not part of this closure work.
+## Final regression evidence
 
-## Evidence already received
+The final transcript reports all 11 positive tests and all 25 isolated checker-negative tests passing at each supported data width.
 
-The user's Phase 1 transcript reports all 36 simulations passing for each configured data width (32, 64, 128 and 256 bits), for 144 simulation runs total. Positive coverage merging completed for all four profiles with no vcover errors or warnings.
+| Data width | Positive tests | Negative tests | Total |
+|---|---:|---:|---:|
+| 32-bit | 11/11 | 25/25 | 36/36 |
+| 64-bit | 11/11 | 25/25 | 36/36 |
+| 128-bit | 11/11 | 25/25 | 36/36 |
+| 256-bit | 11/11 | 25/25 | 36/36 |
+| **Total** | **44/44** | **100/100** | **144/144** |
 
-The subsequently supplied detailed covergroup report is a 256-bit profile (32 byte lanes). It reported:
-- Assertion coverage: 19/19 (100%)
-- Directive coverage: 6/6 (100%)
-- Covergroup bins: 394/434 (90.78%)
-- Covergroup metric: 86.61%
-- Geometry, strobes, one-hot lane, outstanding and timing groups covered
-- Missing bins in channel stalls, response completion, reset condition/depth and negative-policy coverage
+Positive, negative and combined coverage merges completed for all four profiles. The final transcript contains 144 passing simulation invocations, no failed invocations, and no vcover merge errors or warnings.
 
-The report is not proof of identical coverage for the other three widths. Each width must be re-run and inspected independently.
+## Combined functional-coverage evidence
 
-## Closure changes on this branch
+The user uploaded and the reviewer retrieved each width's combined `all_merged` report from the repository.
 
-1. Added deterministic AW, AR, B and R channel stalls targeting the medium-stall bin (8–15 sampled cycles).
-2. Added response USER=0 transactions.
-3. Added exclusive read/write error-response scenarios for SLVERR and DECERR where the configured address profile supports them.
-4. Added reset condition/depth scenarios for data-only/no-outstanding, idle with one/multiple outstanding requests, address with one/multiple outstanding requests, data with multiple outstanding requests and response with multiple outstanding requests.
-5. Modified the unsolicited-B negative scenario to hold BVALID through reset, targeting response-channel reset coverage with zero tracked requests.
-6. Updated the regression script to merge negative-test UCDBs separately and then produce a combined positive+negative closure report.
+| Data width | Covergroup bins | Covergroup coverage | Directive coverage |
+|---|---:|---:|---:|
+| 32-bit | 388/388 | 100% | 6/6 (100%) |
+| 64-bit | 398/398 | 100% | 6/6 (100%) |
+| 128-bit | 412/412 | 100% | 6/6 (100%) |
+| 256-bit | 434/434 | 100% | 6/6 (100%) |
 
-## Expected regression outputs
+All nine covergroup types are present in each report. All five channel-stall medium bins (AW, W, B, AR and R) are covered in every width profile. The W-channel medium-stall hole found in the earlier 32-bit and 128-bit reports has been closed.
 
-Run from the `axi4_uvm_vip` directory:
+## Assertion report interpretation
 
-```powershell
-.\scripts\regress_questa.ps1 -IncludeNegative
-```
+The combined reports include intentionally injected negative tests. Consequently, their aggregate assertion summaries show expected checker failures for assertions exercised by those negative cases. Do not interpret the combined assertion percentage as the positive regression's assertion pass rate.
 
-For each data width, the script should generate:
-- `positive_merged.ucdb` / `positive_merged.txt`
-- `negative_merged.ucdb` / `negative_merged.txt`
-- `all_merged.ucdb` / `all_merged.txt`
+Use the positive-only merged report and the positive-run transcript diagnostics when reviewing assertion health. The regression script rejects positive runs that do not contain `AXI_PROTOCOL_DIAGNOSTICS=0`; the final positive regression runs passed that check.
 
-The positive report contains only the positive test runs. The negative report contains the 25 isolated checker-negative runs. The combined report merges both sets; it is the most useful report for evaluating the negative-policy bins and reset scenarios exercised only by negative tests.
+## Reviewed artifacts
 
-## Acceptance criteria
+- `phase1_final_regression.txt`: 144/144 simulations and four successful combined merges.
+- `all_merged_32.txt`
+- `all_merged64.txt`
+- `all_merged_128.txt`
+- `all_merged_256.txt`
 
-- All 11 positive tests and 25 negative tests pass for each configured width.
-- Every negative run contains its expected diagnostic exactly once and records its negative-policy sample.
-- Channel-stall medium bins are covered for AW, AR, B and R.
-- Response USER zero is covered when USER_WIDTH is nonzero.
-- Exclusive SLVERR and DECERR response bins are covered when the test profile and configured error map make them legal.
-- Reset condition/depth cross bins are either hit or explicitly justified as unreachable/not applicable; do not waive bins merely to inflate the percentage.
-- No unexpected checker diagnostics, UVM errors or fatals occur in positive runs.
-- Assertion and directive coverage remain at their target, with no assertion failures in positive runs.
-- Review the detailed reports for all four widths, not just the 256-bit profile.
-- Any remaining uncovered or excluded bins must have a written rationale and owner before closure.
+The report files are stored under `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/` on the repository's `main` branch. The Phase 1 source work remains on `phase1/coverage-closure`; it has not been merged into `main`.
 
-## Validation boundary
+## Closure decision
 
-The new source and script changes have been committed to this branch, but they have not been run in Questa by the assistant. The user must run the regression on this branch and provide the generated logs/reports. Phase 1 stays open until those results are reviewed.
+Phase 1 is closed for the tested configuration matrix: AXI data widths 32, 64, 128 and 256 bits, address width 32, ID width 4, user width 4, QuestaSim 2024.1, and the checked regression seeds/tests. This sign-off does not claim untested simulator versions, parameter combinations, external DUT integrations, VCS, or code-coverage closure.

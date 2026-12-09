@@ -54,7 +54,7 @@ $negativeCases=@('4k','reserved','wrap_len','wrap_align','oversize','bad_len','c
     'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay',
     'awunstable','arunstable','bunstable','runstable')
 $positiveRuns=@(
-    foreach ($test in @('axi_smoke_test','axi_directed_test','axi_protocol_test','axi_error_test','axi_reset_test')) {
+    foreach ($test in @('axi_smoke_test','axi_directed_test','axi_protocol_test','axi_error_test','axi_reset_test','axi_ingress_backpressure_test')) {
         [pscustomobject]@{Test=$test; Seed=$Seeds[0]}
     }
     foreach ($seed in $Seeds) {

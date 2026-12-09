@@ -86,7 +86,7 @@ endclass
   endtask
 
   task body();
-    item_t t;
+    item_t t,rsp;
     int old_b_latency;
     bit seen;
     after_reset();
@@ -207,9 +207,18 @@ endclass
     reset_and_check_aborts(2);
     cfg.master_cfg.hold_b=0;
 
-    cfg.slave_cfg.hold_w=0; cfg.slave_cfg.hold_ar=0;
-    cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;
+    // response_ch / zero: accept the final B response, then request reset
+    // immediately. The coverage sampler intentionally includes the last
+    // clocking-block sample, after the accepted response has retired the
+    // final outstanding request.
     cfg.slave_cfg.fixed_b_latency=old_b_latency;
-    round_trip(make_item(1,addr_t'('h6c40),id_t'(0)));
+    t=make_item(1,addr_t'('h6c40),id_t'(0));
+    submit(t);
+    take(rsp,t.get_transaction_id());
+    expect_code(rsp,AXI_OKAY);
+    if(rsp.aborted) `uvm_error("AXI_RESET_COV","Completed response was unexpectedly marked aborted")
+    pulse_reset();
+    tick(5);
+    round_trip(make_item(1,addr_t'('h6c80),id_t'(0)));
   endtask
 endclass

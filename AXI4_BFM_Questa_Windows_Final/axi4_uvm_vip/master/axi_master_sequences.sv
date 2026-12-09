@@ -32,8 +32,10 @@ class axi_master_sequences #(`AXI_VIP_PARAMS);
       `AXI_SEQ_ENTRY(axi_completion_edges_seq)
       `AXI_SEQ_ENTRY(axi_address_boundary_seq)
       `AXI_SEQ_ENTRY(axi_attribute_randomization_seq)
+      `AXI_SEQ_ENTRY(axi_user_sideband_coverage_seq)
       `AXI_SEQ_ENTRY(axi_reset_during_transaction_seq)
       `AXI_SEQ_ENTRY(axi_reset_coverage_matrix_seq)
+      `AXI_SEQ_ENTRY(axi_ingress_backpressure_seq)
       `AXI_SEQ_ENTRY(axi_protocol_stress_seq)
 `undef AXI_SEQ_ENTRY
       default:return null;

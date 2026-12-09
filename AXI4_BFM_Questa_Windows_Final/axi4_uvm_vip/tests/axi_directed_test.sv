@@ -21,6 +21,16 @@ endclass
     run_named("axi_back_to_back_write_seq"); run_named("axi_back_to_back_read_seq");
     run_named("axi_partial_write_seq"); run_named("axi_wstrb_random_seq");
     run_named("axi_address_boundary_seq"); run_named("axi_attribute_randomization_seq");
+    run_named("axi_user_sideband_coverage_seq");
+    if(USER_WIDTH!=0 && env.coverage!=null) begin
+      if(env.coverage.addr_user_zero_hits==0 || env.coverage.addr_user_nonzero_hits==0 ||
+         env.coverage.write_user_zero_hits==0 || env.coverage.write_user_nonzero_hits==0 ||
+         env.coverage.response_user_zero_hits==0 || env.coverage.response_user_nonzero_hits==0)
+        `uvm_error("AXI_USER_COV_GOAL","Expected zero and nonzero samples for address, write and response USER")
+      if(env.coverage.addr_user_unknown_hits!=0 || env.coverage.write_user_unknown_hits!=0 ||
+         env.coverage.response_user_unknown_hits!=0)
+        `uvm_error("AXI_USER_COV_GOAL","Unknown USER values were observed in the passive coverage monitor")
+    end
     if(env.coverage!=null) foreach(env.coverage.aw_w_order_hits[i]) if(env.coverage.aw_w_order_hits[i]==0)
       `uvm_error("AXI_TEST_GOAL","AW/W relative handshake timing class did not occur")
   endtask
@@ -44,6 +54,13 @@ endclass
         `uvm_error("AXI_TEST_GOAL",$sformatf("Channel %0d did not stall",i))
     end
     run_named("axi_medium_channel_stalls_seq");
+    if(env.coverage!=null) begin
+      foreach(env.coverage.medium_stall_hits[i]) begin
+        if(env.coverage.medium_stall_hits[i]==0)
+          `uvm_error("AXI_TEST_GOAL",
+            $sformatf("Channel %0d did not complete a medium-length stall (8-15 cycles)",i))
+      end
+    end
     run_named("axi_random_ready_valid_seq");
   endtask
 endclass
@@ -58,6 +75,8 @@ endclass
     super.check_phase(phase);
     if(env.coverage!=null && env.coverage.reset_hits<8)
       `uvm_error("AXI_TEST_GOAL","Expected startup, idle, and all six in-transaction resets")
+    if(env.coverage!=null && env.coverage.reset_response_zero_hits==0)
+      `uvm_error("AXI_TEST_GOAL","Expected reset immediately after the final response handshake (response channel / zero outstanding)")
     if(env.scoreboard!=null && (env.scoreboard.wr_aborted==0 || env.scoreboard.rd_aborted==0))
       `uvm_error("AXI_TEST_GOAL","Expected bus-level write and read aborts")
   endfunction
