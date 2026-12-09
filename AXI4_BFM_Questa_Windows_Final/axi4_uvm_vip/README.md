@@ -44,3 +44,6 @@ Phase 2 master read-termination recovery is also signed off for the same tested 
 
 
 **Phase 4 is closed** on `phase4/parameterization-closure` for its tested parameterization matrix: ADDR_WIDTH=40, ID_WIDTH=1, and USER_WIDTH=0, each across DATA_WIDTH 32/64/128/256. The submitted Questa regression passed 144/144 simulations (48/48 per profile) with 12/12 successful compilations. All 12 reports show 19/19 ingress-queue bins covered. Overall functional covergroup coverage remains below 100% (86.92%, 89.09%, and 89.83% by profile); the remaining bins are documented as residual coverage items, not claimed as covered. Code coverage, VCS, external DUT integration, and untested parameter combinations remain unverified. See [Phase 4 results and closure boundary](docs/11_phase4_parameterization_closure.md).
+
+
+**Phase 5 has started** on `phase5/functional-coverage-closure`, based on the closed Phase 4 branch. The scope is to classify and close remaining parameterized functional-coverage holes, keeping positive and negative coverage evidence separate and documenting legitimate configuration-dependent waivers. No regression sign-off is claimed yet. See [Phase 5 coverage-closure plan](docs/12_phase5_functional_coverage_closure.md).
