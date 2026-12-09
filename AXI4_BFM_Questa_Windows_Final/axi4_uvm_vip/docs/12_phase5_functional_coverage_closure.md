@@ -55,7 +55,7 @@ After the smoke gate passes, run the closure wrapper from the `axi4_uvm_vip` pro
 & .\scripts\phase5_run_closure.ps1 *>&1 | Tee-Object -FilePath .\phase5_full_regression.txt
 ```
 
-The wrapper runs all three parameter profiles, four data widths, 12 positive tests and 25 checker-negative scenarios per specialization. It validates every individual transcript, all 36 merged text reports and all 36 merged UCDBs before printing `PHASE5_CURRENT_MAIN_CLOSURE_AUDIT_PASS`.
+The wrapper runs all three parameter profiles, four data widths, 12 positive tests and 25 checker-negative scenarios per specialization. It verifies all 444 per-run transcripts, the 12 compile-time specializations, all 36 merged text reports, all 36 merged UCDBs and the merge/report logs before printing `PHASE5_CURRENT_MAIN_REGRESSION_AUDIT_PASS`. This is a regression-and-artifact audit, not a substitute for the final coverpoint/bin review.
 
 The expected total is **444 simulations** = 144 positive + 300 checker-negative, across 12 compile-time specializations. The regression compiles once per specialization and reuses the library for its tests.
 
@@ -110,7 +110,7 @@ The current-main closure run must provide all of the following:
 | Combined directive coverage | 100% for every specialization |
 | Applicable covergroup-instance bins | 100%, with only documented parameter-inapplicable bins excluded |
 
-The run wrapper checks the per-run transcript markers and existence of every merged report/database. Review the per-instance coverage sections, not only Questa's TYPE-level roll-up: USER_WIDTH=0 and ID_WIDTH=1 have documented non-applicable bins whose raw type summary remains visible even when their parameterized covergroup instances are fully covered.
+The run wrapper checks the per-run transcript markers and existence of every merged report/database. After uploading the evidence ZIP, the coverage reports still need a separate bin-level review. Review the parameterized covergroup-instance sections, not only Questa's TYPE-level roll-up: USER_WIDTH=0 and ID_WIDTH=1 have documented non-applicable bins whose raw type summary remains visible even when their parameterized covergroup instances are fully covered.
 
 ### Historical Phase 5 branch result
 

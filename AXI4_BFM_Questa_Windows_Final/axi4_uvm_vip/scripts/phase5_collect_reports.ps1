@@ -32,7 +32,7 @@ if (!(Test-Path -LiteralPath $regressionLog -PathType Leaf)) {
     throw 'Missing phase5_full_regression.txt. Run phase5_run_closure.ps1 first.'
 }
 $regressionText = Get-Content -LiteralPath $regressionLog -Raw
-if ($regressionText -notmatch 'PHASE5_CURRENT_MAIN_CLOSURE_AUDIT_PASS' -or $regressionText -match 'AXI_RESULT FAIL') {
+if ($regressionText -notmatch 'PHASE5_CURRENT_MAIN_REGRESSION_AUDIT_PASS' -or $regressionText -match 'AXI_RESULT FAIL') {
     throw 'The current-main Phase 5 audit marker is missing or the regression log contains a failure.'
 }
 if (Test-Path -LiteralPath $OutputDirectory) {

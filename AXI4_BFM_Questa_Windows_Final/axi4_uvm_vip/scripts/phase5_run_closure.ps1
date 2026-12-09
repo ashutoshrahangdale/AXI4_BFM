@@ -153,7 +153,7 @@ try {
 
     Write-Host ''
     Write-Host 'PHASE5 AUDIT SUMMARY: profiles=12 positive=144 negative=300 total=444'
-    Write-Host 'PHASE5_CURRENT_MAIN_CLOSURE_AUDIT_PASS'
+    Write-Host 'PHASE5_CURRENT_MAIN_REGRESSION_AUDIT_PASS'
 }
 finally {
     Pop-Location
