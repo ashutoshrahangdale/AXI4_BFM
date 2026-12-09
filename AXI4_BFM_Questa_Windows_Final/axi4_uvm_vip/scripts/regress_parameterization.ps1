@@ -23,7 +23,7 @@ $profiles = @(
 foreach ($profile in $profiles) {
     Write-Host ''
     Write-Host ('=' * 72)
-    Write-Host ("PHASE 4 PROFILE: {0}  DATA/ADDR/ID/USER = variable/{1}/{2}/{3}" -f
+    Write-Host ("PHASE 5 PARAMETER PROFILE: {0}  DATA/ADDR/ID/USER = variable/{1}/{2}/{3}" -f
         $profile.Name,$profile.AddrWidth,$profile.IdWidth,$profile.UserWidth)
     Write-Host ('=' * 72)
     $invoke = @{
@@ -37,4 +37,5 @@ foreach ($profile in $profiles) {
     # regress_questa.ps1 throws on compile, simulation, or coverage failure.
 }
 Write-Host ''
-Write-Host 'PHASE5_COVERAGE_CLOSURE_REGRESSION_PASS'
+if ($IncludeNegative) { Write-Host 'PHASE5_COVERAGE_CLOSURE_REGRESSION_PASS' }
+else { Write-Host 'PHASE5_POSITIVE_REGRESSION_PASS' }
