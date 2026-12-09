@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implementation integrated into `main`; final Phase 5 sign-off is pending a fresh current-main QuestaSim run.**
+**CLOSED — current-main Phase 5 regression and scoped functional-coverage audit passed on 2026-12-09.** The closure applies to the three documented parameter profiles across DATA_WIDTH 32/64/128/256 under QuestaSim 2024.1. See the [current-main sign-off record](13_phase5_current_main_signoff.md) for the audited counts, coverage roll-ups, warning, and evidence-package digest.
 
 The functional-coverage, USER/ID-width applicability, reset stimulus, bounded-ingress changes, and parameterization regression from `phase5/functional-coverage-closure` have been integrated into `main`. The previously uploaded 444-run transcript and merged reports are retained as historical evidence only; they were generated from an earlier source snapshot and are not accepted as closure evidence for the integrated `main` commit.
 
@@ -88,34 +88,82 @@ This verifies and packages the 444 run transcripts, all positive/negative/combin
 - Positive and negative UCDB/report files remain separate and attributable to the exact parameter specialization.
 - Final sign-off records per-profile/per-width coverage, run counts, seeds, Questa version, and evidence paths.
 
-## Current-main validation status and sign-off
+## Current-main closure result (2026-12-09)
 
-**Pending fresh execution.** Do not use the old `New folder1` upload or the old root-level 44-run log to close this integrated source revision. Those files have been moved into `archive/phase5_preintegration/` to preserve provenance and prevent accidental reuse.
+**CLOSED for the tested current-main matrix.** The submitted Phase 5 evidence ZIP contains the complete 12-specialization regression, per-run transcripts, positive/negative/combined reports, UCDBs, merge/report logs, and the root regression log. The archive manifest was checked against every listed file: all 589 listed evidence entries were present and matched their recorded byte sizes and SHA-256 hashes.
 
-The current-main closure run must provide all of the following:
+### Regression and transcript audit
 
-| Requirement | Expected evidence |
+| Item | Audited result |
 |---|---:|
-| Compile-time specializations | 12/12 |
+| Compile-time parameter specializations | 12/12 profile audits PASS |
 | Positive simulations | 144/144 |
 | Checker-negative simulations | 300/300 |
 | Total simulations | 444/444 |
-| UVM errors / fatals | 0 / 0 in every run |
-| Positive protocol diagnostics | 0 in every positive run |
-| Expected negative diagnostics | Exactly one per negative scenario |
-| Positive merged reports | 12 |
-| Negative merged reports | 12 |
-| Combined merged reports | 12 |
-| Merged UCDB databases | 36 |
-| Combined directive coverage | 100% for every specialization |
-| Applicable covergroup-instance bins | 100%, with only documented parameter-inapplicable bins excluded |
+| Run transcripts | 444 |
+| Positive protocol-diagnostic markers | 0 across 144 positive runs |
+| Expected negative diagnostic markers | 300 across 300 negative runs |
+| `AXI_RESULT PASS` markers | 444 |
+| UVM summary errors / fatals | 0 / 0 in all 444 transcripts |
+| Negative-run caught UVM errors | Exactly 1 in each of the 300 negative transcripts |
 
-The run wrapper checks the per-run transcript markers and existence of every merged report/database. After uploading the evidence ZIP, the coverage reports still need a separate bin-level review. Review the parameterized covergroup-instance sections, not only Questa's TYPE-level roll-up: USER_WIDTH=0 and ID_WIDTH=1 have documented non-applicable bins whose raw type summary remains visible even when their parameterized covergroup instances are fully covered.
+The full log ends with `PHASE5_COVERAGE_CLOSURE_REGRESSION_PASS`, 12 individual `PHASE5 PROFILE AUDIT PASS` records, the summary `profiles=12 positive=144 negative=300 total=444`, and `PHASE5_CURRENT_MAIN_REGRESSION_AUDIT_PASS`. The positive runs report `AXI_PROTOCOL_DIAGNOSTICS=0`; each checker-negative run reports `AXI_PROTOCOL_DIAGNOSTICS=1` and the expected caught UVM error. The UVM summary remains at zero UVM_ERROR and zero UVM_FATAL because the negative-test error is caught by the test's report catcher.
 
-### Historical Phase 5 branch result
+### Coverage review
 
-The preceding `phase5/functional-coverage-closure` branch recorded a 444/444 QuestaSim 2024.1 run and reported 100% for its applicable covergroup instances, negative-policy (25/25), ingress queue (19/19), reset (25/25), and combined directives (6/6). That result is retained for traceability only. Because the latest main-branch package did not contain the same source/test set, it is not proof that the integrated current-main tree has passed. Re-run the matrix from this commit before changing the status above to closed.
+The table distinguishes the Questa top-level covergroup roll-up from the individual weighted covergroup-instance/bin results. Positive-only reports intentionally do not hit the negative-policy bins; combined reports merge positive and checker-negative coverage.
 
+| Parameter profile | DATA_WIDTH values | Positive overall covergroup coverage | Positive covergroup-bin coverage | Combined overall covergroup coverage | Combined covergroup-bin coverage |
+|---|---|---:|---:|---:|---:|
+| ADDR=40, ID=4, USER=4 | 32/64/128/256 | 90.00% | 93.85–94.48% | 100.00% | 100.00% |
+| ADDR=32, ID=1, USER=4 | 32/64/128/256 | 88.18% | 92.94–93.67% | 98.18% | 99.24–99.32% |
+| ADDR=32, ID=4, USER=0 | 32/64/128/256 | 88.54% | 93.12–93.81% | 98.54% | 99.26–99.33% |
+
+Additional combined-report checks, all across the 12 specializations:
+
+- Directive coverage: 6/6 (100.00%) in every combined report.
+- Negative-policy coverage: 25/25 bins in every combined report.
+- Ingress-queue coverage: 19/19 bins in every combined report.
+- Reset coverage: 25/25 bins in every combined report.
+- All 240 weighted covergroup-instance summary rows (20 per specialization) report 100.00%.
+
+The less-than-100% top-level TYPE roll-up in two parameter profiles is explained by the raw parameter-inapplicable bins that Questa still displays in its type-level summary:
+
+- With ID_WIDTH=1, the raw TYPE roll-up retains the `four_plus_ids` bin and its two direction cross bins. Four distinct IDs cannot be represented by a one-bit ID. The weighted instance-level report excludes those bins and reports the applicable covergroup instances at 100%.
+- With USER_WIDTH=0, the raw TYPE roll-up retains the nonzero bins for address USER, write USER, and response USER. These fields are not functionally available at zero USER width. The weighted instance-level report excludes those bins and reports the applicable covergroup instances at 100%.
+
+Therefore, do not describe every aggregate TYPE-level percentage as 100%. The supported closure statement is: **all applicable weighted covergroup instances are 100% covered; aggregate combined covergroup roll-ups range from 98.18% to 100.00%, and aggregate combined bin coverage ranges from 99.24% to 100.00%, with the six raw parameter-inapplicable bins documented above.**
+
+The positive-only merged reports show 100.00% assertion coverage. The negative-only and combined reports show 42.10% assertion coverage because the checker-negative campaign intentionally triggers assertion/checker failures. Do not present the combined assertion-coverage percentage as a 100% all-pass score; the 300 expected negative diagnostics are accounted for separately by the transcript audit.
+
+### Acknowledged Questa warning and code-coverage boundary
+
+Each of the 444 simulation transcripts contains one non-fatal Questa warning:
+
+```text
+Warning: (vsim-8634) Code was not compiled with coverage options.
+```
+
+Each run still ends with `Errors: 0, Warnings: 1`, and its UVM summary reports zero UVM_WARNING, UVM_ERROR, and UVM_FATAL. The warning is consistent with running without `-CodeCoverage`; it is recorded here rather than hidden. This Phase 5 sign-off covers functional covergroups, assertions/directives, checker-negative behavior, and the tested parameter matrix. It does **not** establish RTL statement, branch, toggle, or other source-code coverage.
+
+### Evidence inventory
+
+The uploaded archive contains:
+
+| Evidence type | Count |
+|---|---:|
+| Per-run transcripts | 444 |
+| Merged text reports | 36 |
+| UCDB databases | 36 |
+| Coverage merge/report logs | 72 |
+| Full regression log | 1 |
+| Manifest entries validated | 589 |
+
+The archive itself also contains `MANIFEST.txt`. Its SHA-256 is recorded in [the current-main sign-off record](13_phase5_current_main_signoff.md) so the exact reviewed package can be identified. The archived pre-integration uploads remain historical only and were not used for this current-main sign-off.
+
+### Phase 5 decision
+
+**Phase 5 is closed for the documented three-profile × four-data-width matrix under QuestaSim 2024.1.** No additional Phase 5 rerun is required for this closure record. VCS, source-code coverage, external DUT integration, and untested parameter combinations remain outside the sign-off boundary.
 
 ## Scope boundary
 
