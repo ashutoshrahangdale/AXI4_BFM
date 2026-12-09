@@ -160,13 +160,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
       bins idle={0}; bins address={1}; bins data_ch={2}; bins response_ch={3}; bins mixed={4};
     }
     depth: coverpoint n iff(asserted) { bins zero={0}; bins one={1}; bins multi={[2:$]}; }
-    condition_depth: cross condition,depth {
-      // A valid B/R response cannot exist after all corresponding requests
-      // have retired. This combination is an unsolicited-response state,
-      // covered by the separate negative checker campaign rather than reset-positive coverage.
-      ignore_bins response_without_outstanding =
-        binsof(condition.response_ch) && binsof(depth.zero);
-    }
+    condition_depth: cross condition,depth;
   endgroup
   covergroup negative_policy with function sample(int scenario);
     option.per_instance=1;
