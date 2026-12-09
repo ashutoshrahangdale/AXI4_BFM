@@ -4,7 +4,7 @@
 
 **Implementation integrated into `main`; final Phase 5 sign-off is pending a fresh current-main QuestaSim run.**
 
-The functional-coverage, USER/ID-width applicability, reset stimulus, and bounded-ingress changes are being promoted from `phase5/functional-coverage-closure`. The previously uploaded 444-run transcript and merged reports are retained as historical evidence only; they were generated from an earlier source snapshot and are not accepted as closure evidence for the integrated `main` commit.
+The functional-coverage, USER/ID-width applicability, reset stimulus, bounded-ingress changes, and parameterization regression from `phase5/functional-coverage-closure` have been integrated into `main`. The previously uploaded 444-run transcript and merged reports are retained as historical evidence only; they were generated from an earlier source snapshot and are not accepted as closure evidence for the integrated `main` commit.
 
 Phase 5 remains open until the current `main` source passes the full matrix and the resulting run transcripts and 36 merged report/UCDB artifacts are audited.
 
@@ -27,7 +27,7 @@ The files 1.txt–12.txt were not numbered in the same order as the regression w
 
 The 19/19 ingress_queue bins were already covered in all 12 reports. The previous attempted conditional `ignore_bins ... with (constant_parameter)` implementation was rejected by Questa with `Unexpected constant with_expr`; it has been removed. The new parameter-aware model must be confirmed by a fresh compile and coverage report.
 
-## Coverage changes committed on this branch
+## Coverage changes integrated into main
 
 1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user retain explicit zero/nonzero bins, but their coverpoint `option.weight` is set to zero when `USER_WIDTH=0` and one otherwise. This avoids Questa's unsupported constant `with` expression on `ignore_bins`. USER-enabled profiles retain both bins. In the final reports, the parameterized covergroup-instance sections show these USER coverpoints as 0/0 when USER_WIDTH=0; the Questa covergroup TYPE roll-up still displays the raw zero/nonzero bins, so use the per-instance section to assess applicability and do not describe the TYPE roll-up as parameter-adjusted.
 2. **ID_WIDTH-aware distinct-ID coverage:** `unique_ids` retains grouped one and two/three bins for all profiles. A separate `four_plus_ids` coverpoint and its direction cross use `option.weight = 0` when `ID_WIDTH=1`, because four or more distinct IDs cannot be represented by a one-bit ID. For wider profiles both four-plus metrics have weight one. This preserves the original grouped coverage intent without unsupported conditional `ignore_bins` expressions or expanding four-plus into many exact-count bins. In the final reports, the ID_WIDTH=1 covergroup-instance section reports these metrics with 0/0 eligible bins; the Questa TYPE roll-up still shows the raw four-plus bins as uncovered.
