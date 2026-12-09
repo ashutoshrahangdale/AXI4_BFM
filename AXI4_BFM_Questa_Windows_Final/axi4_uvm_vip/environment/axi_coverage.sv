@@ -53,9 +53,8 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     exclusive: coverpoint lock;
     concurrent_access: coverpoint concurrent_rw;
     address_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
       bins zero={0}; bins nonzero={1};
-      // Sample normally, but remove the USER bins from the metric when USER is disabled.
-      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     burst_direction: cross kind,direction;
     burst_length: cross kind,length {
@@ -96,8 +95,8 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     sz: coverpoint size { bins values[]={[0:MAX_SIZE]}; }
     beat_changes: coverpoint changed iff(multiple_beats);
     write_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
       bins zero={0}; bins nonzero={1};
-      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     strobe_size: cross relative,sz {ignore_bins byte_subset=binsof(relative.subset) && binsof(sz) intersect {0};}
   endgroup
@@ -109,10 +108,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     option.per_instance=1;
     direction: coverpoint wr;
     live_count: coverpoint depth { bins one={1}; bins two_three={[2:3]}; bins four_seven={[4:7]}; bins eight_plus={[8:$]}; }
+    // The maximum possible number of distinct IDs is 2**ID_WIDTH.
+    // Bins are created only for representable counts, so ID_WIDTH=1
+    // naturally has bins 1 and 2 and wider IDs include higher counts.
     unique_ids: coverpoint distinct {
-      bins one={1}; bins two_three={[2:3]}; bins four_plus={[4:$]};
-      // A one-bit ID can represent only two distinct values (0 and 1).
-      ignore_bins four_plus_unavailable = {[4:$]} with (ID_WIDTH == 1);
+      bins distinct_count[] = {[1:(1<<ID_WIDTH)]};
     }
     id_value: coverpoint id_group { bins named_ids[]={[0:LOW_ID_MAX]}; bins higher=default; }
     same_id_active: coverpoint same_id;
@@ -135,8 +135,8 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     different_id_active: coverpoint another_id;
     reordered: coverpoint overtook;
     response_user: coverpoint user_nonzero {
+      option.weight = (USER_WIDTH == 0) ? 0 : 1;
       bins zero={0}; bins nonzero={1};
-      ignore_bins user_disabled = {0,1} with (USER_WIDTH == 0);
     }
     response_direction: cross direction,code;
     exclusive_response: cross exclusive,code { ignore_bins normal_exokay=binsof(exclusive) intersect {0} && binsof(code.exokay); }
