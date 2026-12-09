@@ -108,6 +108,8 @@ The combined TYPE totals for ID_WIDTH=1 and USER_WIDTH=0 retain raw, non-applica
 - The ingress queue covergroup is 19/19 in every positive and combined report.
 - The reset covergroup is 25/25 in every combined report; the response-channel/zero-outstanding cross is hit.
 - Combined directive coverage is 100% (6/6) for all three profiles.
+- Positive-only reports show all 19 checker assertions with zero failures. Negative-only and combined reports retain 17 assertion-failure events across 11 properties from the intentionally malformed checker-negative tests; these are expected negative-test outcomes, not UVM_ERROR/FATAL results. The regression log reports UVM_ERROR=0 and UVM_FATAL=0 for every run.
+- The report's separate filtered hierarchy total (80.09–80.70% in combined reports) includes assertion coverage affected by the injected negative tests; it is not the covergroup-instance total. Use the ten covergroup-instance sections for functional covergroup closure and the separate positive/negative assertion summaries for checker behavior.
 - Positive-only negative-policy coverage is 0/25 by design; negative-only directive coverage is 83.33% because the negative-only campaign does not cover every positive checker directive. The combined reports restore 100% directive coverage.
 - Negative-only ingress coverage is 10/19; this is expected for a checker-negative-only campaign and returns to 19/19 in the combined reports.
 
