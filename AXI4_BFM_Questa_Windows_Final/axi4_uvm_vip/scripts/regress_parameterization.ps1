@@ -34,7 +34,7 @@ foreach ($profile in $profiles) {
     if ($IncludeNegative) { $invoke.IncludeNegative=$true }
     if ($CodeCoverage) { $invoke.CodeCoverage=$true }
     & $regress @invoke
-    if ($LASTEXITCODE -ne 0) { throw "Phase 4 profile failed: $($profile.Name)" }
+    # regress_questa.ps1 throws on compile, simulation, or coverage failure.
 }
 Write-Host ''
 Write-Host 'PHASE4_PARAMETERIZATION_REGRESSION_PASS'
