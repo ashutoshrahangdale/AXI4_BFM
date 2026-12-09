@@ -15,6 +15,7 @@
 7. [Phase 1 coverage-closure results and sign-off](docs/09_phase1_coverage_closure.md)
 8. [Phase 2 master read-termination recovery and full-regression sign-off](docs/08_phase2_master_recovery.md)
 9. [Phase 3 bounded master ingress and sequencer backpressure](docs/10_phase3_master_ingress_backpressure.md)
+10. [Phase 4 parameterization and configuration closure](docs/11_phase4_parameterization_closure.md)
 
 ## Run on Windows
 
@@ -40,3 +41,6 @@
 Phase 2 master read-termination recovery is also signed off for the same tested parameter matrix: the targeted early/missing-RLAST tests passed 8/8, and the full regression passed 144/144 invocations (44 positive, 100 negative) across the four data widths. All four combined reports show 100% covergroup coverage, 100% directive coverage and no uncovered covergroup bins. The full regression transcript and coverage evidence are recorded in [Phase 2 results](docs/08_phase2_master_recovery.md). The transcript has a post-PASS PowerShell wrapper `finally` command error; the regression and coverage merges had already reported PASS. VCS, external DUT integration and code-coverage closure remain unproven.
 
 **Phase 3 is signed off** on `phase3/master-ingress-backpressure`: the full Windows QuestaSim 2024.1 matrix passed **148/148 simulations** (48 positive, 100 checker-negative) across 32/64/128/256-bit data widths. All combined reports show 100% covergroup and directive coverage; the ingress queue covergroup is 19/19 bins at every width. See [Phase 3 results and scope](docs/10_phase3_master_ingress_backpressure.md). The uploaded evidence is linked from that report. Source-code statement/branch coverage, VCS and external DUT integration remain unverified.
+
+
+**Phase 4 is in progress** on `phase4/parameterization-closure`. The initial parameterization regression wrapper covers alternate 40-bit addresses, single-bit IDs, and USER-disabled operation across the existing 32/64/128/256-bit data-width matrix. Questa execution and sign-off are pending; do not treat these profiles as supported until the per-profile evidence has been reviewed. Run `scripts/regress_parameterization.ps1` from the `axi4_uvm_vip` directory. See [Phase 4 plan and closure gates](docs/11_phase4_parameterization_closure.md).
