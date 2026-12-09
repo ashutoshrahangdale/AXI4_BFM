@@ -2,73 +2,90 @@
 
 ## Status
 
-**Phase 5 started — coverage-hole classification and targeted closure pending.**
+**Phase 5 implementation updated — Questa validation pending.**
 
-Branch: `phase5/functional-coverage-closure`
+Branch: phase5/functional-coverage-closure
 
-Base: `phase4/parameterization-closure`
+Base: phase4/parameterization-closure
 
-Phase 5 is a coverage-focused continuation. It must not invalidate the Phase 4 sign-off: the tested Phase 4 parameterization matrix remains closed for its stated simulation and ingress-coverage objectives.
+Phase 4 remains closed for its tested parameterization and ingress-coverage objectives. Phase 5 updates the coverage model and adds directed stimulus; it does not alter the Phase 4 branch or its historical evidence.
 
 ## Objective
 
-Review the remaining functional coverage holes from the 12 Phase 4 parameterization reports, determine which are reachable requirements, configuration-dependent exclusions, or testbench coverage-model issues, then add only the directed stimulus or coverage-model corrections justified by that analysis.
+Close or explicitly waive the remaining meaningful functional coverage bins from the 12 Phase 4 reports. Do not chase a nominal 100% score by forcing bins, hiding reachable behavior, or suppressing coverage without a technical reason.
 
-Do not chase a nominal 100% score by forcing bins, removing meaningful bins, or suppressing coverage without a documented technical reason.
+## Phase 4 residual-bin audit
 
-## Evidence baseline
+The files 1.txt–12.txt were not numbered in the same order as the regression wrapper's three parameter profiles. The report-to-profile mapping was identified from the coverpoint signatures:
+- Files 1–4: USER_DISABLED profile (USER_WIDTH=0), because address_user, write_user and response_user had no samples.
+- Files 5–8: SINGLE_BIT_ID profile (ID_WIDTH=1), because the four_plus distinct-ID bin and its direction cross bins were not reached.
+- Files 9–12: ALTERNATE_ADDRESS profile (ADDR_WIDTH=40, ID_WIDTH=4, USER_WIDTH=4), with USER and multi-ID bins sampled.
 
-Phase 4 regression passed 144/144 simulations across:
-- ADDR_WIDTH=40, ID_WIDTH=4, USER_WIDTH=4; DATA_WIDTH=32/64/128/256.
-- ADDR_WIDTH=32, ID_WIDTH=1, USER_WIDTH=4; DATA_WIDTH=32/64/128/256.
-- ADDR_WIDTH=32, ID_WIDTH=4, USER_WIDTH=0; DATA_WIDTH=32/64/128/256.
+| Report files | Profile | Overall covergroup coverage | Residuals identified |
+|---|---|---:|---|
+| 1–4 | ADDR=32, ID=4, USER=0 | 86.92% | USER bins gated off; reset response/zero cross; positive-only negative_policy bins |
+| 5–8 | ADDR=32, ID=1, USER=4 | 89.09% | four-plus distinct-ID bin and two direction crosses; reset response/zero cross; positive-only negative_policy bins |
+| 9–12 | ADDR=40, ID=4, USER=4 | 89.83% | reset response/zero cross; positive-only negative_policy bins |
 
-The 12 per-width reports show 19/19 bins in the master ingress queue covergroup. Overall covergroup coverage is 86.92%, 89.09%, and 89.83% for the three profiles respectively.
+The 19/19 ingress_queue bins were already covered in all 12 reports.
 
-Reported residuals:
-- ADDR=40 / ID=4 / USER=4: geometry, strobes, completions, and resets.
-- ADDR=32 / ID=1 / USER=4: outstanding and resets.
-- ADDR=32 / ID=4 / USER=0: resets.
-- Negative-policy coverage is zero in these reports because they came from a positive-only campaign. It must be assessed using the separate checker-negative campaign and its own UCDB/report, not mistaken for a positive-test hole.
+## Coverage changes committed on this branch
 
-Source evidence: the 12 reports and full regression log are user-uploaded files on the repository `main` branch. The Phase 5 branch does not move or alter those evidence files.
+1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user now have explicit zero/nonzero bins with conditional ignore_bins when USER_WIDTH==0. The prior coverpoint-level iff(USER_WIDTH!=0) prevented sampling but left two bins in the coverage denominator. The one-bit placeholder remains tied to zero and is not treated as a user-visible sideband.
+2. **ID_WIDTH=1 applicability:** the four-plus distinct-ID bin and the two direction/four-plus cross bins are ignored only when ID_WIDTH==1. The remaining one- and two/three-ID bins and same-ID depth behavior remain measurable.
+3. **Reset cross applicability:** response_ch x zero outstanding is excluded from positive reset coverage. A valid B/R response cannot exist with zero corresponding outstanding requests; an unsolicited response is malformed traffic and belongs to the checker-negative campaign.
+4. **Directed USER test:** axi_user_sideband_coverage_seq drives zero and nonzero values and checks AWUSER, WUSER, ARUSER, BUSER and RUSER end-to-end. It is registered in axi_master_sequences.sv and included in axi_directed_test. It skips when USER_WIDTH=0.
+5. **Coverage observability:** the coverage component reports zero/nonzero/unknown sample counts for address, write-data and response USER fields.
+6. **Separate negative coverage:** the Phase 5 regression must execute the 25 checker-negative scenarios into their own UCDB/report. The positive report's 0% negative_policy bins are not used as a sign-off metric for the positive run.
 
-## Work plan
+## Validation plan
 
-1. Build a per-profile/per-width inventory of the exact uncovered bins and the coverpoint/cross definitions that created them.
-2. Classify each hole as:
-   - reachable and missing stimulus;
-   - configuration-dependent/unreachable, requiring a precise waiver or conditional bin definition;
-   - a coverage sampling/model issue; or
-   - a negative-test-only bin that belongs in a separate negative UCDB.
-3. Review the sequence, driver, monitor, and coverage sampling code before changing anything. Identify why an uncovered bin is not hit.
-4. Add minimal directed tests for reachable holes. Do not change functional RTL/BFM behavior unless a reproducible defect is found.
-5. Keep positive and negative UCDBs separate. Preserve expected-diagnostic accounting for each negative case.
-6. Re-run affected configurations, merge reports per parameter specialization, and compare before/after coverage.
-7. Document every remaining waiver with its technical reason, affected profile, and evidence. No unexplained uncovered bins may remain at sign-off.
+### Initial compile/smoke check
+
+Run from axi4_uvm_vip to compile and exercise all three parameter profiles at DATA_WIDTH=32 with seed 11 (positive tests only):
+
+    .\scripts\regress_parameterization.ps1 -Widths 32 -Seeds 11
+
+This is a 36-simulation compile/smoke gate: 3 profiles × 12 positive test invocations. It must pass before starting the full Phase 5 campaign.
+
+### Full Phase 5 regression
+
+After the smoke gate passes, run from axi4_uvm_vip:
+
+    & {
+        .\scripts\regress_parameterization.ps1 -Widths @(32,64,128,256) -Seeds @(11,37,101) -IncludeNegative
+    } *> .\phase5_coverage_closure_regression.txt
+
+The full matrix is 3 profiles × 4 data widths × (12 positive + 25 negative) = **444 simulation invocations**, with compile-once/reuse for each of the 12 compile-time specializations. The regression produces separate positive, negative and combined merged UCDB/text reports for each specialization.
+
+Monitor in a second PowerShell window:
+
+    Get-Content .\phase5_coverage_closure_regression.txt -Wait
+
+Do not add -CodeCoverage to this run unless the Questa code-coverage feature is licensed and intentionally enabled; it is not required for this functional-coverage phase.
 
 ## Acceptance criteria
 
-- Positive simulations pass with no unexpected UVM errors/fatals, protocol diagnostics, scoreboard mismatches, or missing completions.
-- Directed tests hit all newly targeted reachable bins.
-- Every remaining uncovered bin is individually explained and approved as unreachable, not applicable, or intentionally negative-only.
-- The single-bit-ID profile does not claim multi-ID concurrency beyond the one available ID value; same-ID outstanding depth remains a separate, testable behavior.
-- USER_WIDTH=0 behavior is treated as absence of user-visible USER metadata; the internal one-bit placeholder is not treated as an application field.
-- Positive and negative coverage evidence remains separate and attributable to its exact parameter specialization.
-- Regression scripts preserve compile-once/reuse behavior within each compile-time specialization.
-- Final report includes per-profile coverage, per-width coverage, all waivers, test counts, seeds, simulator version, and evidence paths.
+- Smoke and full regressions pass without compile errors, unexpected UVM errors/fatals, positive-run protocol diagnostics, scoreboard mismatches, or missing completions.
+- New USER directed sequence passes for USER_WIDTH=4 and has no unexpected side effects; USER_WIDTH=0 remains not applicable.
+- USER_WIDTH=0 USER bins and ID_WIDTH=1 four-plus bins are excluded only in their respective parameter profiles.
+- The response-channel/zero-outstanding reset cross is excluded with a documented protocol reason.
+- Negative-policy bins are covered in the separate negative/combined reports, with expected-diagnostic accounting intact.
+- Every remaining uncovered bin is individually explained as unreachable, not applicable, or intentionally negative-only. Any additional reachable bin triggers targeted stimulus or a justified coverage-model fix.
+- Positive and negative UCDB/report files remain separate and attributable to the exact parameter specialization.
+- Final sign-off records per-profile/per-width coverage, run counts, seeds, Questa version, and evidence paths.
 
-## Out of scope for Phase 5
+## Evidence required from the user
 
-- VCS or another simulator qualification; planned for a separate portability phase.
-- External production DUT integration; planned for a separate integration phase.
-- Claims for parameter combinations not run in Questa.
-- A blanket 100% target where bins are technically unreachable or belong only to a separate negative campaign.
+1. phase5_coverage_closure_regression.txt.
+2. Per-specialization positive_merged.txt, negative_merged.txt and all_merged.txt (12 folders × 3 reports).
+3. If a profile fails, the failed test's transcript.log and the associated coverage merge/report log.
 
-## Expected evidence
+Do not re-use the old Phase 4 reports as Phase 5 proof: the updated coverage model and new directed USER test require fresh Questa evidence.
 
-- Phase 5 full regression transcript.
-- Per-profile/per-width positive merged reports.
-- Separate negative-campaign transcript and reports, where run.
-- Before/after coverage-hole inventory and waiver table.
-- Updated README and closure report after acceptance criteria are met.
+## Scope boundary
+
+- QuestaSim 2024.1 remains the validated simulator. VCS validation is deferred because it is not installed in the user's environment.
+- External production DUT integration is reserved for the next project phase.
+- This phase does not claim statement/branch code coverage unless run separately with licensed Questa code-coverage instrumentation.
+- No support claim is made for untested parameter combinations.
