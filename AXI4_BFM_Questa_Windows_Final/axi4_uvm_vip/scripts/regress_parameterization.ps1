@@ -37,4 +37,4 @@ foreach ($profile in $profiles) {
     # regress_questa.ps1 throws on compile, simulation, or coverage failure.
 }
 Write-Host ''
-Write-Host 'PHASE4_PARAMETERIZATION_REGRESSION_PASS'
+Write-Host 'PHASE5_COVERAGE_CLOSURE_REGRESSION_PASS'
