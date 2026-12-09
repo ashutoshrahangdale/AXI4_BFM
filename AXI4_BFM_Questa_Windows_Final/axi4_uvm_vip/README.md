@@ -18,6 +18,7 @@
 10. [Phase 4 parameterization and configuration closure](docs/11_phase4_parameterization_closure.md)
 11. [Phase 5 functional coverage closure and current-main sign-off gate](docs/12_phase5_functional_coverage_closure.md)
 12. [Phase 5 current-main sign-off record](docs/13_phase5_current_main_signoff.md)
+13. [Complete project architecture and configuration guide — component/object flow, parameters, UVM config, plusargs, tests and run commands](docs/14_complete_project_architecture_and_configuration_guide.md)
 
 ## Run on Windows
 
