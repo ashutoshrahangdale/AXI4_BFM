@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implementation committed; Questa validation pending.**
+**Phase 3 signed off: Windows QuestaSim 2024.1 validation complete.**
 
 Working branch: `phase3/master-ingress-backpressure`  
 Parent baseline: signed-off `phase2/master-driver-recovery-p1`.
@@ -112,6 +112,40 @@ $ErrorActionPreference = "Stop"
 
 The regression must show 12 positive PASS results and 25 negative PASS results per width, positive protocol diagnostics equal to zero, successful positive/negative/combined coverage merges, and no unexpected UVM errors or timeouts. Inspect each merged report for the new ingress queue covergroup and compare the previously closed Phase 1/Phase 2 bins.
 
-## Validation boundary
+## Validation results and sign-off
 
-No Questa run has yet been reviewed for the Phase 3 implementation. The source and test changes are committed, but Phase 3 remains **pending simulator validation and coverage review** until the targeted test and updated 148-run regression evidence are supplied.
+**Phase 3 is signed off for the tested Windows QuestaSim 2024.1 configuration.** The user-provided full regression transcript was generated from the extracted `AXI_BFM-phase3-master-ingress-backpressure` project folder. The source implementation remains on `phase3/master-ingress-backpressure`; the evidence files were uploaded to the repository's `main` branch.
+
+### Full regression
+
+| Data width | Positive | Checker-negative | Total |
+|---:|---:|---:|---:|
+| 32-bit | 12/12 | 25/25 | 37/37 |
+| 64-bit | 12/12 | 25/25 | 37/37 |
+| 128-bit | 12/12 | 25/25 | 37/37 |
+| 256-bit | 12/12 | 25/25 | 37/37 |
+| **Total** | **48/48** | **100/100** | **148/148** |
+
+- 148 `AXI_RESULT PASS` markers; zero `AXI_RESULT FAIL` markers.
+- All 48 positive runs reported `AXI_PROTOCOL_DIAGNOSTICS=0`.
+- All 100 checker-negative runs emitted the expected diagnostic marker and passed their test result contract.
+- All 148 runs reported UVM_ERROR=0, UVM_FATAL=0 and UVM_WARNING=0.
+- Four width-specific compilations were performed (UVM package plus project sources for each width), followed by 148 `vsim` launches using the compiled libraries.
+- Positive, negative and combined coverage merges passed for all four widths (12 merge/report stages total).
+
+### Coverage closure
+
+- All four combined reports show **100% covergroup coverage** across 10 covergroup types and **100% directive coverage** across six directives, with no missing covergroup bins.
+- The standalone ingress coverage report at each width shows `ingress_queue` at **19/19 bins (100%)**. Direction, occupancy, capacity, blocked state, direction/capacity cross and full/backpressure cross are all covered.
+- The directed ingress test reports pending limits W/R=2/2, peak depth=2/2, full-queue wait cycles=107/99, admitted=13/13, reset drops=2/2 and reset-blocked aborts=1/1.
+- The combined assertion report lists 11 assertion failure hits from the intentionally injected checker-negative scenarios; those negative runs passed their expected-diagnostic checks. This is not a count of failed simulations.
+
+### Evidence files
+
+- Full run transcript: [phase3_full_regression.txt](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/phase3_full_regression.txt)
+- Combined reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_256.txt)
+- Targeted ingress reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_256.txt)
+
+### Validation boundary
+
+The sign-off applies to QuestaSim 2024.1, loopback topology, address width 32, ID width 4, USER width 4, and data widths 32/64/128/256. The transcript includes `vsim-8634` stating that source-code coverage options were not enabled; statement/branch code coverage is therefore not claimed. Functional covergroup and directive coverage were collected and reviewed. VCS, external DUT integration and other parameter configurations remain unverified.
