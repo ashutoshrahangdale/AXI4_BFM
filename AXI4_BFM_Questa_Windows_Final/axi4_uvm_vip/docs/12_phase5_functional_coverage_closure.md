@@ -33,10 +33,11 @@ The 19/19 ingress_queue bins were already covered in all 12 reports.
 
 1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user now have explicit zero/nonzero bins with conditional ignore_bins when USER_WIDTH==0. The prior coverpoint-level iff(USER_WIDTH!=0) prevented sampling but left two bins in the coverage denominator. The one-bit placeholder remains tied to zero and is not treated as a user-visible sideband.
 2. **ID_WIDTH=1 applicability:** the four-plus distinct-ID bin and the two direction/four-plus cross bins are ignored only when ID_WIDTH==1. The remaining one- and two/three-ID bins and same-ID depth behavior remain measurable.
-3. **Reset cross applicability:** response_ch x zero outstanding is excluded from positive reset coverage. A valid B/R response cannot exist with zero corresponding outstanding requests; an unsolicited response is malformed traffic and belongs to the checker-negative campaign.
-4. **Directed USER test:** axi_user_sideband_coverage_seq drives zero and nonzero values and checks AWUSER, WUSER, ARUSER, BUSER and RUSER end-to-end. It is registered in axi_master_sequences.sv and included in axi_directed_test. It skips when USER_WIDTH=0.
-5. **Coverage observability:** the coverage component reports zero/nonzero/unknown sample counts for address, write-data and response USER fields.
-6. **Separate negative coverage:** the Phase 5 regression must execute the 25 checker-negative scenarios into their own UCDB/report. The positive report's 0% negative_policy bins are not used as a sign-off metric for the positive run.
+3. **Reset response/zero bin:** this bin is reachable. The coverage sampler includes the previous clocking-block sample, so a B response may handshake and retire the final request immediately before reset asserts. The reset coverage sequence now completes a final write response and requests reset immediately afterward to hit this bin. It is not waived.
+4. **Directed reset test:** the reset-coverage sequence now completes a final B response and immediately requests reset, exercising response-channel/zero-outstanding reset coverage without manufacturing an unsolicited response.
+5. **Directed USER test:** axi_user_sideband_coverage_seq drives zero and nonzero values and checks AWUSER, WUSER, ARUSER, BUSER and RUSER end-to-end. It is registered in axi_master_sequences.sv and included in axi_directed_test. It skips when USER_WIDTH=0.
+6. **Coverage observability:** the coverage component reports zero/nonzero/unknown sample counts for address, write-data and response USER fields.
+7. **Separate negative coverage:** the Phase 5 regression must execute the 25 checker-negative scenarios into their own UCDB/report. The positive report's 0% negative_policy bins are not used as a sign-off metric for the positive run.
 
 ## Validation plan
 
@@ -69,7 +70,7 @@ Do not add -CodeCoverage to this run unless the Questa code-coverage feature is 
 - Smoke and full regressions pass without compile errors, unexpected UVM errors/fatals, positive-run protocol diagnostics, scoreboard mismatches, or missing completions.
 - New USER directed sequence passes for USER_WIDTH=4 and has no unexpected side effects; USER_WIDTH=0 remains not applicable.
 - USER_WIDTH=0 USER bins and ID_WIDTH=1 four-plus bins are excluded only in their respective parameter profiles.
-- The response-channel/zero-outstanding reset cross is excluded with a documented protocol reason.
+- The response-channel/zero-outstanding reset cross is hit by a directed completion-then-reset scenario.
 - Negative-policy bins are covered in the separate negative/combined reports, with expected-diagnostic accounting intact.
 - Every remaining uncovered bin is individually explained as unreachable, not applicable, or intentionally negative-only. Any additional reachable bin triggers targeted stimulus or a justified coverage-model fix.
 - Positive and negative UCDB/report files remain separate and attributable to the exact parameter specialization.
