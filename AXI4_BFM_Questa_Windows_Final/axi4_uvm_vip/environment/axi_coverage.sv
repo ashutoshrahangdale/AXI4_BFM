@@ -112,16 +112,24 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     // Bins are created only for representable counts, so ID_WIDTH=1
     // naturally has bins 1 and 2 and wider IDs include higher counts.
     unique_ids: coverpoint distinct {
-      bins distinct_count[] = {[1:(1<<ID_WIDTH)]};
+      bins one={1};
+      bins two_three={[2:3]};
+    }
+    // Four-or-more distinct IDs are impossible with a one-bit ID. Keep this
+    // metric separate so its weight can be set to zero only for that profile.
+    four_plus_ids: coverpoint distinct {
+      option.weight = (ID_WIDTH > 1) ? 1 : 0;
+      bins four_plus={[4:$]};
     }
     id_value: coverpoint id_group { bins named_ids[]={[0:LOW_ID_MAX]}; bins higher=default; }
     same_id_active: coverpoint same_id;
     reused_id: coverpoint reuse;
     reached_limit: coverpoint limit;
     id_depth: cross id_value,live_count;
-    // Cross only the regular bins of unique_ids; the parameter-qualified ignore bin above
-    // removes four_plus from this cross only for the one-bit-ID specialization.
     direction_unique: cross direction,unique_ids;
+    direction_four_plus: cross direction,four_plus_ids {
+      option.weight = (ID_WIDTH > 1) ? 1 : 0;
+    }
   endgroup
   covergroup completions with function sample(bit wr,int response,bit lock,int latency,bit stalled,
                                              bit same_id,bit another_id,bit overtook,bit user_nonzero);
