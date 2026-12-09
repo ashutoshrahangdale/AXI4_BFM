@@ -43,7 +43,7 @@ The 19/19 ingress_queue bins were already covered in all 12 reports. The previou
 
 Run from axi4_uvm_vip to compile and exercise all three parameter profiles at DATA_WIDTH=32 with seed 11 (positive tests only):
 
-    .\scripts\regress_parameterization.ps1 -Widths 32 -Seeds 11
+    & .\scripts\regress_parameterization.ps1 -Widths 32 -Seeds 11 2>&1 | Tee-Object -FilePath .\phase5_smoke_gate.txt
 
 This is a 24-simulation compile/smoke gate: 3 profiles × 8 positive test invocations. It must pass before starting the full Phase 5 campaign.
 
