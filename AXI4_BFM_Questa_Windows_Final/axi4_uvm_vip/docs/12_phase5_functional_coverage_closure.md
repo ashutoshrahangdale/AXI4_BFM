@@ -27,12 +27,12 @@ The files 1.txt–12.txt were not numbered in the same order as the regression w
 | 5–8 | ADDR=32, ID=1, USER=4 | 89.09% | four-plus distinct-ID bin and two direction crosses; reset response/zero cross; positive-only negative_policy bins |
 | 9–12 | ADDR=40, ID=4, USER=4 | 89.83% | reset response/zero cross; positive-only negative_policy bins |
 
-The 19/19 ingress_queue bins were already covered in all 12 reports.
+The 19/19 ingress_queue bins were already covered in all 12 reports. The previous attempted conditional `ignore_bins ... with (constant_parameter)` implementation was rejected by Questa with `Unexpected constant with_expr`; it has been removed. The new parameter-aware model must be confirmed by a fresh compile and coverage report.
 
 ## Coverage changes committed on this branch
 
-1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user use parameter-qualified `ignore_bins ... with (USER_WIDTH == 0)`. The `with` expression filters the ignored value set at elaboration, so the zero/nonzero bins remain active when USER_WIDTH is nonzero and are excluded only when USER_WIDTH is zero. The one-bit placeholder remains tied to zero and is not treated as a user-visible sideband.
-2. **ID_WIDTH=1 applicability:** the `four_plus` distinct-ID bin uses a parameter-qualified `ignore_bins ... with (ID_WIDTH == 1)`. The direction/unique-ID cross is built from the remaining regular bins, so the four-plus cross combinations disappear only when that source bin is excluded. The remaining one- and two/three-ID bins and same-ID depth behavior remain measurable.
+1. **USER_WIDTH=0 applicability:** address_user, write_user and response_user retain explicit zero/nonzero bins, but their coverpoint `option.weight` is set to zero when `USER_WIDTH=0` and one otherwise. This avoids Questa's unsupported constant `with` expression on `ignore_bins`, and prevents non-applicable USER coverpoints from affecting the aggregate metric. USER-enabled profiles retain both bins.
+2. **ID_WIDTH-aware distinct-ID coverage:** `unique_ids` now uses an automatically expanded `distinct_count[]` bin array over `[1:(1<<ID_WIDTH)]`. The representable count range is derived from the ID width: ID_WIDTH=1 creates only one- and two-distinct-ID bins, while wider profiles naturally include higher counts. The direction/unique-ID cross therefore contains only representable values without conditional ignore bins.
 3. **Reset response/zero bin:** this bin is reachable. The coverage sampler includes the previous clocking-block sample, so a B response may handshake and retire the final request immediately before reset asserts. The reset coverage sequence now completes a final write response and requests reset immediately afterward to hit this bin. It is not waived.
 4. **Directed reset test:** the reset-coverage sequence now completes a final B response and immediately requests reset, exercising response-channel/zero-outstanding reset coverage without manufacturing an unsolicited response.
 5. **Directed USER test:** axi_user_sideband_coverage_seq drives zero and nonzero values and checks AWUSER, WUSER, ARUSER, BUSER and RUSER end-to-end. It is registered in axi_master_sequences.sv and included in axi_directed_test. It skips when USER_WIDTH=0.
@@ -69,7 +69,7 @@ Do not add -CodeCoverage to this run unless the Questa code-coverage feature is 
 
 - Smoke and full regressions pass without compile errors, unexpected UVM errors/fatals, positive-run protocol diagnostics, scoreboard mismatches, or missing completions.
 - New USER directed sequence passes for USER_WIDTH=4 and has no unexpected side effects; USER_WIDTH=0 remains not applicable.
-- USER_WIDTH=0 USER bins and ID_WIDTH=1 four-plus bins are excluded only in their respective parameter profiles.
+- USER_WIDTH=0 coverpoints have zero weight; USER-enabled profiles retain both zero/nonzero bins. ID distinct-count bins and crosses include only counts representable by the configured ID width.
 - The response-channel/zero-outstanding reset cross is hit by a directed completion-then-reset scenario.
 - Negative-policy bins are covered in the separate negative/combined reports, with expected-diagnostic accounting intact.
 - Every remaining uncovered bin is individually explained as unreachable, not applicable, or intentionally negative-only. Any additional reachable bin triggers targeted stimulus or a justified coverage-model fix.
