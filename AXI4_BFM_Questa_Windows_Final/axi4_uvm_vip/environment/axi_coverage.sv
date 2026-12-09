@@ -24,7 +24,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
   protected bit prior_r_valid;
   int unsigned peak_writes,peak_reads,peak_write_ids,peak_read_ids,b_overtakes,r_overtakes,r_interleaves;
   int unsigned duplex_addr,duplex_data,duplex_resp,stall_hits[5];
-  int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits;
+  int unsigned last_w_stalls,last_r_stalls,aw_w_order_hits[3],reset_hits,reset_response_zero_hits;
   int unsigned medium_stall_hits[5]; // AW, W, B, AR, R; counted on completing handshake
   int unsigned addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits;
   int unsigned write_user_zero_hits,write_user_nonzero_hits,write_user_unknown_hits;
@@ -296,6 +296,7 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
        (vif.mon_cb.RVALID===1 && vif.mon_cb.RLAST===1));
     conditions=($countones({a,d,r})>1)?4:(a?1:(d?2:(r?3:0)));
     resets.sample(asserted,conditions,wt.num()+rt.num());
+    if(asserted && conditions==3 && (wt.num()+rt.num())==0) reset_response_zero_hits++;
     if(asserted) begin
       reset_hits++; wt.delete(); rt.delete(); wids.delete(); rids.delete(); wseen.delete(); rseen.delete();
     end
@@ -340,8 +341,8 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     `uvm_info("AXI_COV_SUMMARY",$sformatf("peaks W/R=%0d/%0d distinct W/R=%0d/%0d B/R overtakes=%0d/%0d R interleaves=%0d duplex AWAR/WR/BR=%0d/%0d/%0d, stalled LAST W/R=%0d/%0d",
       peak_writes,peak_reads,peak_write_ids,peak_read_ids,b_overtakes,r_overtakes,r_interleaves,
       duplex_addr,duplex_data,duplex_resp,last_w_stalls,last_r_stalls),UVM_LOW)
-    `uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d stall cycles AW/W/B/AR/R=%p",
-      aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,stall_hits),UVM_LOW)
+`uvm_info("AXI_COV_PHASES",$sformatf("AW-first/same/W-first=%0d/%0d/%0d resets=%0d response-zero resets=%0d stall cycles AW/W/B/AR/R=%p",
+      aw_w_order_hits[0],aw_w_order_hits[1],aw_w_order_hits[2],reset_hits,reset_response_zero_hits,stall_hits),UVM_LOW)
     `uvm_info("AXI_COV_MEDIUM_STALLS",$sformatf("medium-stall handshakes AW/W/B/AR/R=%p",medium_stall_hits),UVM_LOW)
     `uvm_info("AXI_COV_USER",$sformatf("address zero/nonzero/unknown=%0d/%0d/%0d write=%0d/%0d/%0d response=%0d/%0d/%0d",
       addr_user_zero_hits,addr_user_nonzero_hits,addr_user_unknown_hits,
