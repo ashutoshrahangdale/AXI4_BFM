@@ -52,7 +52,11 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     axregion: coverpoint region { bins region_values[]={[0:15]}; }
     exclusive: coverpoint lock;
     concurrent_access: coverpoint concurrent_rw;
-    address_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    address_user: coverpoint user_nonzero {
+      bins zero={0}; bins nonzero={1};
+      // Sample normally, but remove the USER bins from the metric when USER is disabled.
+      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+    }
     burst_direction: cross kind,direction;
     burst_length: cross kind,length {
       ignore_bins fixed_long=binsof(kind.fixed_b) && (binsof(length.long_b)||binsof(length.max_b));
@@ -91,7 +95,10 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     relative: coverpoint relative_mask {bins zero={0}; bins all_legal={1}; bins subset={2};}
     sz: coverpoint size { bins values[]={[0:MAX_SIZE]}; }
     beat_changes: coverpoint changed iff(multiple_beats);
-    write_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    write_user: coverpoint user_nonzero {
+      bins zero={0}; bins nonzero={1};
+      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+    }
     strobe_size: cross relative,sz {ignore_bins byte_subset=binsof(relative.subset) && binsof(sz) intersect {0};}
   endgroup
   covergroup one_hot_lane with function sample(int n);
@@ -128,7 +135,10 @@ class axi_coverage #(`AXI_VIP_PARAMS) extends uvm_component;
     same_id_active: coverpoint same_id;
     different_id_active: coverpoint another_id;
     reordered: coverpoint overtook;
-    response_user: coverpoint user_nonzero iff(USER_WIDTH!=0);
+    response_user: coverpoint user_nonzero {
+      bins zero={0}; bins nonzero={1};
+      ignore_bins user_disabled = {0,1} iff (USER_WIDTH==0);
+    }
     response_direction: cross direction,code;
     exclusive_response: cross exclusive,code { ignore_bins normal_exokay=binsof(exclusive) intersect {0} && binsof(code.exokay); }
     same_id_completion: cross direction,same_id_active;
