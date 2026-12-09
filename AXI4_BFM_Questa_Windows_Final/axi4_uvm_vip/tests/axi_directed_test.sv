@@ -21,6 +21,7 @@ endclass
     run_named("axi_back_to_back_write_seq"); run_named("axi_back_to_back_read_seq");
     run_named("axi_partial_write_seq"); run_named("axi_wstrb_random_seq");
     run_named("axi_address_boundary_seq"); run_named("axi_attribute_randomization_seq");
+    run_named("axi_user_sideband_coverage_seq");
     if(env.coverage!=null) foreach(env.coverage.aw_w_order_hits[i]) if(env.coverage.aw_w_order_hits[i]==0)
       `uvm_error("AXI_TEST_GOAL","AW/W relative handshake timing class did not occur")
   endtask
