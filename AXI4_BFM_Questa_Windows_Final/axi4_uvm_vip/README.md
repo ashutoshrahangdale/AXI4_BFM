@@ -20,6 +20,7 @@
 12. [Phase 5 current-main sign-off record](docs/13_phase5_current_main_signoff.md)
 13. [Complete project architecture and configuration guide — component/object flow, parameters, UVM config, plusargs, tests and run commands](docs/14_complete_project_architecture_and_configuration_guide.md)
 14. [Source audit and complete UVM architecture — HDL top, full master/slave hierarchy, monitor selection, checker, transaction ownership and configuration traceability](docs/15_source_audit_and_complete_uvm_architecture.md)
+15. [Consolidated test, assertion, functional coverage, cross-coverage and traceability plans](docs/16_verification_plans.md)
 
 ## Run on Windows
 
