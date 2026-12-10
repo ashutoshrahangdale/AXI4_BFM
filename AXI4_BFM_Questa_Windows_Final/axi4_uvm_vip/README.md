@@ -1,8 +1,8 @@
 # AXI4 Full UVM VIP · Windows QuestaSim
 
-**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 31 named sequences, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phase 1 and Phase 2 are signed off for their reviewed 32/64/128/256-bit QuestaSim 2024.1 matrices; see the phase-specific evidence documents for scope and limitations.
+**AMBA AXI4 Full** loopback and reusable Master/Slave VIP. The package includes SystemVerilog/UVM sources, standalone protocol assertions, byte-level scoreboarding, functional coverage, 32 registered master sequence wrappers, and a 25-case checker-negative campaign. The Phase 1 coverage-closure branch adds deterministic channel-stall, response-USER/exclusive-error, reset-matrix and separate negative-UCDB closure work. Phases 1–5 are closed for their documented QuestaSim 2024.1 matrices; see the phase-specific evidence documents for scope and limitations.
 
-**Start here:** The illustrated testbench guide ([PDF](docs/AXI4_BFM_Illustrated_Testbench_Flow.pdf) · [Word](docs/AXI4_BFM_Illustrated_Testbench_Flow.docx)) walks through Top → Test → Environment → Agent → DUT, with diagrams, speaker notes, and a live Questa example.
+**Start here:** The [source-audited complete UVM architecture and implementation map](docs/15_source_audit_and_complete_uvm_architecture.md) documents the actual top, full master/slave hierarchy, observation/checking paths, transaction flows, parameterization, typed config, plusargs and runner options. The [illustrated testbench introduction](docs/AXI4_BFM_Illustrated_Testbench_Flow.pdf) remains a shorter visual overview; the full 37-page audited PDF and editable Word guide are provided as separate deliverables.
 
 ## Deliverables in order
 
@@ -19,6 +19,7 @@
 11. [Phase 5 functional coverage closure and current-main sign-off gate](docs/12_phase5_functional_coverage_closure.md)
 12. [Phase 5 current-main sign-off record](docs/13_phase5_current_main_signoff.md)
 13. [Complete project architecture and configuration guide — component/object flow, parameters, UVM config, plusargs, tests and run commands](docs/14_complete_project_architecture_and_configuration_guide.md)
+14. [Source audit and complete UVM architecture — HDL top, full master/slave hierarchy, monitor selection, checker, transaction ownership and configuration traceability](docs/15_source_audit_and_complete_uvm_architecture.md)
 
 ## Run on Windows
 
