@@ -1,70 +1,56 @@
-# AXI4 Full UVM VIP — Consolidated Verification Plans
+# AXI4 Full UVM VIP — Implementation-Oriented Verification Workbook
 
-**Baseline:** `main`, source audit dated 10 December 2026.  
+**Baseline:** repository `main`, source-audited against the bundled UVM implementation.  
 **Project root:** `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip`.
 
-This document is the repository-readable index and rationale for the consolidated multi-sheet workbook **AXI4_BFM_Verification_Plans.xlsx** supplied with this project update. The workbook contains Read Me, Test Plan, Assertion Plan, Functional Coverage, Cross Coverage, Negative Test Matrix, Traceability, and Regression & Signoff sheets.
+A companion Excel workbook, **AXI4_BFM_UVM_Implementation_Verification_Plans.xlsx**, is supplied as a downloadable artifact with this update. It contains 13 sheets: Start Here, UVM Hierarchy, Test Plan, Sequence Registry, UVM Skeleton, Config Runtime, Assertion Plan, Functional Coverage, Negative Test Matrix, Traceability, Regression Signoff, Run Commands, and Source Index.
 
-## Architecture assumptions
+## Implementation-level UVM structure
 
-- HDL hierarchy: `top.sv` → `tb_top.sv`; `tb_top` instantiates the parameterized `axi_if`, independent `axi_protocol_checker`, and compile-time-selected endpoint.
-- Default topology is LOOPBACK; `AXI_USE_SLAVE_DUT` and `AXI_USE_MASTER_DUT` select external-DUT modes.
-- `axi_env` conditionally builds master/slave agents, scoreboard and coverage. The master agent has a sequencer and master driver. The active slave agent is autonomous/reactive and has no sequencer.
-- Both agents build monitors, but exactly one observation monitor is selected (master preferred, slave fallback) to avoid duplicate sampling. The protocol checker is outside the UVM component tree.
-- The scoreboard owns the `axi_reference_model` object. The slave configuration owns its responder memory model.
-- Master `finish_item()` means bounded ingress admission, not completion of AW/W/AR pin handshakes.
+The workbook represents the source implementation rather than assuming a conventional pair of sequencer-driven agents:
 
-## Test plan scope
+- `axi_base_test` is the common `uvm_test` base. The actual tests are `axi_smoke_test`, `axi_sequence_test`, `axi_directed_test`, `axi_protocol_test`, `axi_reset_test`, `axi_slave_dut_smoke_test`, `axi_master_dut_test`, `axi_error_test`, `axi_negative_test`, `axi_ingress_backpressure_test`, `axi_random_test`, and `axi_stress_test`.
+- The active master agent contains `axi_sequencer`, `axi_master_driver`, and `axi_monitor`. Master traffic follows sequence → sequencer → master driver → bounded ingress queues → independent AW/W/AR issue paths.
+- The active slave agent contains `axi_slave_driver` and `axi_monitor`; it has **no sequencer**. The reactive responder consumes bus handshakes and drives responses.
+- `axi_slave_profile_seq` is a configuration/control sequence. It updates responder policy and is started with `start(null)`; it is not a slave traffic sequence.
+- Both agents instantiate monitors, but `axi_env.observation_agent` selects one monitor (master preferred, slave fallback) as the sole scoreboard/coverage observation source. It is a handle to an existing agent, not a third agent.
+- `axi_protocol_checker` is a standalone SystemVerilog module instantiated by `tb_top`, outside the UVM component tree.
+- `axi_scoreboard` owns the `axi_reference_model` object. The slave responder owns its separate memory model.
 
-The workbook maps the bundled smoke, sequence, directed, protocol, reset, error, negative, random, stress, ingress-backpressure, slave-DUT and master-DUT test families. It includes specific scenarios for channel stalls, reset with outstanding work, completion-then-reset, USER sidebands, exclusive accesses, configured error windows, response reordering/interleaving, and parameter specialization.
+## Test and sequence mapping
 
-The negative campaign contains these 25 case labels: `4k`, `reserved`, `wrap_len`, `wrap_align`, `oversize`, `bad_len`, `cache`, `strobe`, `early_wlast`, `missing_wlast`, `early_rlast`, `missing_rlast`, `early_b`, `early_r`, `bad_bid`, `bad_rid`, `duplicate_b`, `unexpected_b`, `wunstable`, `missing_b`, `normal_exokay`, `awunstable`, `arunstable`, `bunstable`, and `runstable`.
+The Test Plan tab records all 12 actual test classes, purpose, configuration overrides, sequence invocation, topology constraints, checks and coverage goals. The Sequence Registry maps all 32 names registered in `master/axi_master_sequences.sv` to source files and use cases. Negative stimulus (`axi_negative_seq`) and the slave policy sequence (`axi_slave_profile_seq`) are separate from those 32 registered master wrappers.
 
-## Assertion plan scope
+The UVM Skeleton tab provides a source-shaped class/connection view and the execution path. It documents the existing implementation, not a proposal to add missing classes. The master `finish_item()` returns when the driver accepts an item into bounded ingress capacity; it does not mean the AW/W/AR pin handshake or B/R completion has occurred. The sequence waits on the corresponding response through `get_response()`.
 
-The assertion matrix groups checker responsibilities into channel VALID/payload stability, reset VALID behavior, known-value checks, AW/AR geometry and cache legality, WSTRB legality, WLAST/RLAST beat counts, B/R response credits and IDs, duplicate/unexpected/missing response handling, and exclusive-response consistency.
+## Assertion and checker plan
 
-Assertion plan IDs in the workbook are descriptive traceability labels, not a claim that every row is the literal identifier of an individual SVA property. Exact property names and disable conditions must be reconciled with `environment/axi_protocol_checker.sv` before treating this as a property-level implementation audit. The optional `+AXI_MAX_WAIT` bound is not a generic AXI deadline; only enable it when the integration contract defines one.
+The Assertion Plan tab identifies implemented checker assertion labels and procedural checker diagnostics in `environment/axi_protocol_checker.sv`, with test scenarios that exercise them. Report IDs include channel hold checks (`AXI_P_AW_HOLD`, `AXI_P_W_HOLD`, `AXI_P_B_HOLD`, `AXI_P_AR_HOLD`, `AXI_P_R_HOLD`), reset, geometry, cache, known-value, WSTRB/WLAST/RLAST, response-credit/ID, EXOKAY and missing-response diagnostics.
 
-## Functional coverage plan scope
+The checker contains both SVA and stateful procedural checks. Therefore, not every report ID represents a separate SVA property; the workbook labels the implementation mechanism rather than implying otherwise. The optional `+AXI_MAX_WAIT` missing-response bound is not a generic AXI deadline and should only be used where the integration contract defines one.
 
-The nine UVM covergroups in `axi_coverage` are:
+## Functional coverage
 
-1. `geometry`
-2. `channels`
-3. `strobes`
-4. `one_hot_lane`
-5. `outstanding`
-6. `completions`
-7. `timing`
-8. `resets`
-9. `negative_policy`
+The Functional Coverage tab follows the nine covergroups in `environment/axi_coverage.sv`: `geometry`, `channels`, `strobes`, `one_hot_lane`, `outstanding`, `completions`, `timing`, `resets`, and `negative_policy`.
 
-A separate `ingress_queue` covergroup is owned by `axi_master_driver`. The workbook includes coverage intent, source owner, sample source, applicability, suggested stimulus and closure rules. Conceptual point/bin descriptions are explicitly marked for exact source-bin reconciliation; do not treat proposed cross ideas as existing crosses unless confirmed in source.
+The master driver also owns a separate `ingress_queue` covergroup. The workbook distinguishes implemented coverpoints/crosses from test goals and explanatory traceability. The separate driver group is not counted as one of the nine environment covergroups.
 
-## Parameter and regression matrix
+## Negative campaign
 
-Phase 5 current-main sign-off covers QuestaSim 2024.1, DATA_WIDTH 32/64/128/256 and three parameter profiles:
+The 25 negative labels are `4k`, `reserved`, `wrap_len`, `wrap_align`, `oversize`, `bad_len`, `cache`, `strobe`, `early_wlast`, `missing_wlast`, `early_rlast`, `missing_rlast`, `early_b`, `early_r`, `bad_bid`, `bad_rid`, `duplicate_b`, `unexpected_b`, `wunstable`, `missing_b`, `normal_exokay`, `awunstable`, `arunstable`, `bunstable`, and `runstable`. The matrix shows the injected fault, expected checker report ID, and expected single-diagnostic behavior where implemented by the negative test.
 
-| ADDR_WIDTH | ID_WIDTH | USER_WIDTH |
-|---:|---:|---:|
-| 40 | 4 | 4 |
-| 32 | 1 | 4 |
-| 32 | 4 | 0 |
+## Regression and sign-off context
 
-Recorded Phase 5 result: 12/12 profile audits, 144/144 positive runs, 300/300 checker-negative runs, 444/444 total; 36 merged reports and 36 UCDBs. Combined reports show directive 6/6, negative-policy 25/25, ingress queue 19/19, reset 25/25, and 240/240 applicable weighted covergroup-instance rows at 100%.
+Phase 5 remains closed for its documented QuestaSim 2024.1 matrix. The source-backed sign-off record reports 12/12 profile audits, 144/144 positive runs, 300/300 checker-negative runs, and 444/444 total. It also records 36 merged reports/UCDBs, directive 6/6, negative policy 25/25, ingress 19/19, reset 25/25, and 240/240 applicable weighted covergroup-instance rows at 100%.
 
-## Sign-off caveats
+The workbook documents existing evidence; it does not add simulation evidence or reopen Phase 5. Raw TYPE-level covergroup percentages can be 98.18–100% because some bins are inapplicable for `ID_WIDTH=1` and `USER_WIDTH=0`. The applicable weighted instance view is the closure metric used in the sign-off.
 
-- Raw TYPE-level covergroup roll-up is 98.18–100% because Questa retains documented parameter-inapplicable bins for ID_WIDTH=1 and USER_WIDTH=0. Applicable weighted instance rows are the correct applicability-aware view.
-- Positive-only reports show 100% assertion coverage; negative-only/combined reports show 42.10% because expected negative tests intentionally trigger checker/assertion failures.
-- All 444 transcripts contain non-fatal Questa warning `vsim-8634`: RTL statement/branch/toggle coverage was not collected.
-- VCS, external DUT integration, and untested parameter combinations are outside current sign-off.
-- This planning workbook does not add new simulation evidence or reopen/alter the Phase 5 sign-off.
+All 444 Phase 5 transcripts contain the non-fatal Questa warning `vsim-8634` indicating RTL statement/branch/toggle coverage was not collected. VCS, external DUT integration, and untested parameter combinations remain outside the sign-off boundary.
 
 ## Source references
 
 - [Source audit and complete UVM architecture](15_source_audit_and_complete_uvm_architecture.md)
+- [Complete project architecture and configuration guide](14_complete_project_architecture_and_configuration_guide.md)
 - [Phase 5 functional coverage closure](12_phase5_functional_coverage_closure.md)
 - [Phase 5 current-main sign-off](13_phase5_current_main_signoff.md)
 - [Project README](../README.md)
