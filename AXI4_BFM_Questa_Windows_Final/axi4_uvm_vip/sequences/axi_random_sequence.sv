@@ -46,7 +46,6 @@ endclass
 endclass
 
 
- 
 // Directed end-to-end USER sideband check. Toggle USER metadata on AW/AR,
 // W, B and R so both zero and nonzero bins must be observed by the passive
 // monitor and the functional coverage subscriber.
