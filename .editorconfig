@@ -52,11 +52,22 @@ insert_final_newline = false
 trim_trailing_whitespace = false
 
 # Data and generated evidence: never hand-edited, keep bytes as produced.
+#
+# end_of_line MUST be unset here. The [*] rule sets lf, and the evidence files
+# are CRLF (all_merged_*.txt) or mixed (phase2_full_regression.txt); inheriting
+# lf would make an editor rewrite every line ending on save. That is the same
+# corruption .gitattributes marks these files "-text" to prevent, so the two
+# files would otherwise contradict each other.
 [*.{txt,log,csv,ucdb,vpd,wlf}]
+end_of_line = unset
 insert_final_newline = false
 trim_trailing_whitespace = false
 
+# Archive: binary container, so no text rule applies. It contains raw CRLF bytes
+# internally, which is another reason not to inherit end_of_line = lf.
 [*.zip]
+charset = unset
+end_of_line = unset
 insert_final_newline = false
 trim_trailing_whitespace = false
 
