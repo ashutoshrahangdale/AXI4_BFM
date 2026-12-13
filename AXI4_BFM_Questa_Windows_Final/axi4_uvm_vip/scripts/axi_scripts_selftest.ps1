@@ -376,6 +376,19 @@ Check 'vsim collects assertion coverage without -assert' (
     ($runQCode -match "'-coverage','-cvgperinstance'") -and
     ($runQCode -notmatch "'-assert'\s*,\s*'debug'"))
 
+# The analysis implementation ports call m_imp.write_<sfx>() through a handle
+# statically typed to the base class, so a non-virtual write_* is bound
+# statically: a factory-substituted subclass would never run, its counters would
+# stay zero, and axi_factory_test would fail with no hint as to why.
+$sbCode = ((Get-ProjText 'environment/axi_scoreboard.sv' -split "`n") |
+    Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+$writeHooks = [regex]::Matches($sbCode, '(?m)^\s*(?:virtual\s+)?function void (write_axi_\w+)') |
+    ForEach-Object { $_.Groups[1].Value }
+Check 'scoreboard declares its analysis hooks' ($writeHooks.Count -ge 7)
+$nonVirtual = @([regex]::Matches($sbCode, '(?m)^\s{2}function void write_axi_(\w+)') |
+    ForEach-Object { $_.Groups[1].Value })
+Check 'scoreboard analysis hooks are virtual' ($nonVirtual.Count -eq 0)
+
 Write-Host ''
 if ($fail) { Write-Host "SMOKE FAIL: $fail check(s) failed"; exit 1 }
 Write-Host 'SMOKE PASS: all shared-script checks passed'
