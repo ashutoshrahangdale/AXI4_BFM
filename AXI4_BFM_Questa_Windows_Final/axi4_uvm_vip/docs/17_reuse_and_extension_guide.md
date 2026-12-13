@@ -162,13 +162,21 @@ The interface header states the variant, and elaboration enforces it: `AWLOCK`/`
 
 ## 6 · Verifying a change
 
-```powershell
+```bash
 # static: compiles all 7 profiles + docs-vs-evidence + script self-test
-.\scripts\verify_static.sh            # bash, or run the three steps individually
+./scripts/verify_static.sh
+```
 
+```powershell
 # the two reuse tests on the baseline profile
 .\run_questa.cmd -Test axi_virtual_sequence_test
 .\run_questa.cmd -Test axi_factory_test
 ```
 
 The regression now also gates assertion coverage: `regress_questa.ps1` calls `Assert-AssertionCoverage`, which requires the checker's `AXI_PROTOCOL_DIAGNOSTICS` marker plus all six `cover property` bins in [`axi_protocol_checker.sv`](../environment/axi_protocol_checker.sv). A green campaign therefore means the checker existed, ran and reached every channel handshake, not merely that the covergroup percentage cleared its floor.
+
+### How that coverage is collected
+
+No special switch is needed, and that is worth stating plainly because guessing one is how this flow broke once. **`vlog` takes no assertion switch** — passing `-assert` to it is rejected as `vlog-1902` — and `vsim` is given only `-coverage -cvgperinstance`. That is sufficient: the six cover properties appear in the report's `DIRECTIVE COVERAGE:` section as a two-line row (the property name and its source location, then its hit count and status), which is exactly what the committed evidence contains.
+
+The committed `phase5_closure_evidence.zip` confirms this end to end: all 24 positive and all-seed merged reports already contain all six bins with non-zero hits, so the gate passes the campaign that shipped rather than demanding something the flow never produced.

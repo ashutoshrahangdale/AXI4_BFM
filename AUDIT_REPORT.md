@@ -830,13 +830,26 @@ so the collector and closure auditor follow automatically. The 444 figure
 quoted in `docs/12–14` and pinned in the committed evidence ZIP still describes
 the archive it documents.
 
-**Still requires a simulator.** `vlog -assert cover` must be accepted by the
-Questa release in use; `vcover report -assert` must emit the six `c_*` rows in
-one of the layouts the parser handles (both known layouts are covered, including
-the row-index trap); and the two new tests must pass on all twelve profiles.
-Until a campaign is run, the assertion-coverage gate is *unproven at runtime* —
-it is the one change here whose correctness depends on tool output rather than on
-SystemVerilog semantics.
+**Resolved by running it (2026-12-13).** Two assumptions in the first cut were
+wrong and are fixed:
+
+* `vlog` has **no** `-assert` option — Questa rejects it as `vlog-1902`, which
+  broke every compile on `main`. No flag was missing: the script that produced
+  `phase5_closure_evidence.zip` passed only `-coverage -cvgperinstance` to
+  `vsim` and nothing to `vlog`, and its reports already carry the full
+  assertion and directive sections. The fix is a deletion, not a substitution.
+* The gate's parser had been written against an invented single-line fixture.
+  Parsing the **committed evidence** showed the real layout is two lines per row
+  with the hit count on the second. Reading digits from the name line alone would
+  have matched nothing and failed every campaign — a check that fails safe, but
+  fails.
+
+The parser is now validated against real output: **all 24** positive and
+all-seed merged reports in `phase5_closure_evidence.zip` (12 profiles x 2 stems)
+contain all six bins with non-zero hits. The self-test fixtures are byte-faithful
+copies of that section, so the test can no longer pass on input the tool never
+produces. The self-test passes on the user's Questa 2024.1 host; the two new
+tests still owe a run.
 
 ---
 
