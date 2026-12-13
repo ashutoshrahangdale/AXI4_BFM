@@ -91,6 +91,91 @@ try { Find-Tool -Name 'nosuchtool' -QuestaBin $bin } catch { $threw = $true }
 Check 'Find-Tool missing throws' $threw
 Remove-Item -LiteralPath $bin -Recurse -Force
 
+# --- matrix: the closure tables the runner and the Phase 5 audit share --------
+# A floor that drifts below every observed report silently stops guarding it, so
+# pin the three values and the report stems that index them.
+Check 'coverage floors pinned to report stems' (
+    $AxiCoverageFloors.Count -eq 3 -and
+    $AxiCoverageFloors['positive_merged'] -eq 85 -and
+    $AxiCoverageFloors['negative_merged'] -eq 45 -and
+    $AxiCoverageFloors['all_merged'] -eq 95)
+Check 'every report stem has a floor' (
+    @($AxiCoverageReportStems | Where-Object { !$AxiCoverageFloors.ContainsKey($_) }).Count -eq 0 -and
+    $AxiCoverageReportStems.Count -eq $AxiCoverageFloors.Count)
+# Nine covergroups live in environment/axi_coverage.sv and one in the master
+# driver. A missing name here would let a report drop a whole type unnoticed.
+Check 'required covergroup types 10' (
+    $AxiRequiredCovergroupTypes.Count -eq 10 -and
+    ($AxiRequiredCovergroupTypes -contains 'ingress_queue') -and
+    ($AxiRequiredCovergroupTypes -contains 'negative_policy') -and
+    (@($AxiRequiredCovergroupTypes | Sort-Object -Unique).Count -eq 10))
+Check 'combined unhit bin cap 3' ($AxiMaxUnhitCombinedBins -eq 3)
+
+# --- Get-CoverageBinCounts ----------------------------------------------------
+# Questa prints " TYPE <path>" and its numbers on separate lines when the path is
+# long. The wrapped form is exactly how ingress_queue appears, and matching only
+# the single-line form silently drops that type and its 19 bins.
+$reportWrapped = @(
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry           100.00%        100    Covered'
+    '    covered/total bins:                                   108        108'
+    ' TYPE /axi_vip_pkg/axi_master_driver__1/ingress_queue'
+    '                                                      100.00%        100    Covered'
+    '    covered/total bins:                                    19         19'
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry           100.00%        100    Covered'
+    '    covered/total bins:                                   108        108'
+) -join "`r`n"
+Set-Content -LiteralPath $tmp -Value $reportWrapped
+$measured = Get-CoverageBinCounts -ReportPath $tmp
+Check 'bin counts include wrapped type rows' ($measured.Types -contains 'ingress_queue')
+Check 'bin counts dedupe the repeated type table' ($measured.TypeCount -eq 2)
+Check 'bin counts sum covered and total' ($measured.CoveredBins -eq 127 -and $measured.TotalBins -eq 127)
+Check 'bin percent truncates to two places' ($measured.BinPercent -eq 100.00)
+Check 'bin counts report unhit bins' ($measured.UnhitBins -eq 0)
+
+# Partial coverage must survive the same path: 369 of 397 prints as 92.94 and
+# rounding would wrongly claim 92.95.
+$reportPartial = @(
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry'
+    '                                                      100.00%        100    Covered'
+    '    covered/total bins:                                   369        397'
+) -join "`r`n"
+Set-Content -LiteralPath $tmp -Value $reportPartial
+$partial = Get-CoverageBinCounts -ReportPath $tmp
+Check 'partial report keeps covered below total' ($partial.CoveredBins -eq 369 -and $partial.TotalBins -eq 397 -and $partial.UnhitBins -eq 28)
+Check 'partial report truncates not rounds' ($partial.BinPercent -eq 92.94)
+
+# A type row whose two tables disagree is a corrupt report, not an average.
+$reportSplit = @(
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry'
+    '    covered/total bins:                                   108        108'
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry'
+    '    covered/total bins:                                     0        108'
+) -join "`r`n"
+Set-Content -LiteralPath $tmp -Value $reportSplit
+$threw = $false
+try { Get-CoverageBinCounts -ReportPath $tmp | Out-Null } catch { $threw = $true }
+Check 'bin counts reject a self-contradicting report' $threw
+
+# A type row followed by another type row carries no bin count at all.
+$reportHeadless = @(
+    ' TYPE /axi_vip_pkg/axi_coverage__1/geometry'
+    ' TYPE /axi_vip_pkg/axi_coverage__1/negative_policy'
+    '    covered/total bins:                                    25         25'
+) -join "`r`n"
+Set-Content -LiteralPath $tmp -Value $reportHeadless
+$threw = $false
+try { Get-CoverageBinCounts -ReportPath $tmp | Out-Null } catch { $threw = $true }
+Check 'bin counts reject a type row with no numbers' $threw
+
+Set-Content -LiteralPath $tmp -Value 'no covergroup rows at all'
+$threw = $false
+try { Get-CoverageBinCounts -ReportPath $tmp | Out-Null } catch { $threw = $true }
+Check 'bin counts reject a report with no type rows' $threw
+$threw = $false
+try { Get-CoverageBinCounts -ReportPath ($tmp + '.missing') | Out-Null } catch { $threw = $true }
+Check 'bin counts missing report throws' $threw
+Remove-Item -LiteralPath $tmp -Force
+
 Write-Host ''
 if ($fail) { Write-Host "SMOKE FAIL: $fail check(s) failed"; exit 1 }
 Write-Host 'SMOKE PASS: all shared-script checks passed'

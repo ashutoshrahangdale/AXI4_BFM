@@ -120,7 +120,7 @@ try {
             Remove-Item -LiteralPath $merged,$report -Force -ErrorAction SilentlyContinue
             throw
         }
-        $coveragePercent = Assert-CoveragePercent -ReportPath $report -Floor 85
+        $coveragePercent = Assert-CoveragePercent -ReportPath $report -Floor $AxiCoverageFloors['positive_merged']
         Write-Host "COVERAGE MERGE PASS $report ($($ucdbs.Count) positive runs, ${coveragePercent}% of covergroup bins)"
 
         if ($IncludeNegative) {
@@ -157,9 +157,9 @@ try {
                 Remove-Item -LiteralPath $negativeMerged,$negativeReport,$allMerged,$allReport -Force -ErrorAction SilentlyContinue
                 throw
             }
-            $negativePercent = Assert-CoveragePercent -ReportPath $negativeReport -Floor 45
+            $negativePercent = Assert-CoveragePercent -ReportPath $negativeReport -Floor $AxiCoverageFloors['negative_merged']
             Write-Host "NEGATIVE COVERAGE MERGE PASS $negativeReport ($($negativeUcdbs.Count) negative runs, ${negativePercent}% of covergroup bins)"
-            $allPercent = Assert-CoveragePercent -ReportPath $allReport -Floor 95
+            $allPercent = Assert-CoveragePercent -ReportPath $allReport -Floor $AxiCoverageFloors['all_merged']
             Write-Host "COMBINED COVERAGE MERGE PASS $allReport ($($allInputs.Count) total runs, ${allPercent}% of covergroup bins)"
         }
     }

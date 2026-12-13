@@ -74,11 +74,29 @@ foreach ($profile in $profiles) {
             $transcriptCount++
         }
 
-        foreach ($stem in @('positive_merged','negative_merged','all_merged')) {
+        foreach ($stem in $AxiCoverageReportStems) {
             $srcReport = Join-Path $sourceProfile ($stem + '.txt')
             $dstReport = Join-Path $destinationProfile ($stem + '.txt')
             Copy-EvidenceFile $srcReport $dstReport
             $reportCount++
+            # Measure the report that is actually being packaged. Copy-EvidenceFile
+            # proves the file exists, is not empty, and has a hash; it cannot tell a
+            # full merge from a stale or partial one, and the archive is the record
+            # people re-read later. Hold each report to the same floor and type set
+            # the runner applied when it wrote it.
+            $percent = Assert-CoveragePercent -ReportPath $dstReport -Floor $AxiCoverageFloors[$stem]
+            $measured = Get-CoverageBinCounts -ReportPath $dstReport
+            $missingTypes = @($AxiRequiredCovergroupTypes | Where-Object { $measured.Types -notcontains $_ })
+            if ($missingTypes) {
+                throw ("Packaged {0} report is missing covergroup type(s) {1}: {2}" -f
+                    $stem, ($missingTypes -join ', '), $dstReport)
+            }
+            if ($stem -eq 'all_merged' -and $measured.UnhitBins -gt $AxiMaxUnhitCombinedBins) {
+                throw ("Packaged combined report has {0} unhit bins, more than the {1} that are parameter-inapplicable: {2}" -f
+                    $measured.UnhitBins, $AxiMaxUnhitCombinedBins, $dstReport)
+            }
+            Write-Host ("  {0}/{1} {2}: {3}% overall, {4} of {5} bins hit" -f
+                $profileName, $width, $stem, $percent, $measured.CoveredBins, $measured.TotalBins)
             $srcUcdb = Join-Path $sourceProfile ($stem + '.ucdb')
             $dstUcdb = Join-Path $destinationProfile ($stem + '.ucdb')
             Copy-EvidenceFile $srcUcdb $dstUcdb
@@ -105,7 +123,7 @@ Copy-EvidenceFile (Join-Path $root 'phase5_full_regression.txt') (Join-Path $Out
 # signed-off matrix this reproduces the published 444/36/36/72 package exactly.
 $expectedTranscripts = $profiles.Count * $widths.Count *
     ($positiveTests.Count + ($positiveAllSeedTests.Count * $seeds.Count) + $negativeCases.Count)
-$expectedReports = $profiles.Count * $widths.Count * 3
+$expectedReports = $profiles.Count * $widths.Count * $AxiCoverageReportStems.Count
 $expectedUcdbs = $expectedReports
 $expectedMergeLogs = $profiles.Count * $widths.Count * 6
 $expected = ('{0} simulation transcripts, {1} merged text reports, {2} UCDBs, {3} coverage merge/report logs, one full console log' -f
