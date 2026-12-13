@@ -4,20 +4,13 @@ param(
     [string]$UvmHome = $env:UVM_HOME
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'axi_common.ps1')
+. (Join-Path $PSScriptRoot 'axi_matrix.ps1')
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $parameterRegression = Join-Path $PSScriptRoot 'regress_parameterization.ps1'
 if (!(Test-Path -LiteralPath $parameterRegression -PathType Leaf)) {
     throw "Missing parameterization regression script: $parameterRegression"
-}
-
-function Require-File([string]$Path) {
-    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "Required Phase 5 artifact is missing: $Path"
-    }
-    if ((Get-Item -LiteralPath $Path).Length -le 0) {
-        throw "Required Phase 5 artifact is empty: $Path"
-    }
 }
 
 function Assert-RunTranscript([string]$Path, [bool]$IsNegative) {
@@ -46,35 +39,11 @@ function Assert-RunTranscript([string]$Path, [bool]$IsNegative) {
     }
 }
 
-function Assert-CleanMergeLog([string]$Path) {
-    Require-File $Path
-    $content = Get-Content -LiteralPath $Path -Raw
-    if ($content -match '(?im)(?:vcover-6854|^\s*(?:#\s*)?\*\*\s*(?:Error|Fatal)\b|^\s*Errors:\s*[1-9][0-9]*\b)') {
-        throw "Coverage merge/report error detected in $Path"
-    }
-}
-
-$widths = @(32, 64, 128, 256)
-$seeds = @(11, 37, 101)
-$positiveTests = @(
-    'axi_smoke_test',
-    'axi_directed_test',
-    'axi_protocol_test',
-    'axi_error_test',
-    'axi_reset_test',
-    'axi_ingress_backpressure_test'
-)
-$negativeCases = @(
-    '4k','reserved','wrap_len','wrap_align','oversize','bad_len','cache','strobe',
-    'early_wlast','missing_wlast','early_rlast','missing_rlast','early_b','early_r',
-    'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay',
-    'awunstable','arunstable','bunstable','runstable'
-)
-$profiles = @(
-    [pscustomobject]@{Name='alternate_address_40'; AddrWidth=40; IdWidth=4; UserWidth=4},
-    [pscustomobject]@{Name='single_bit_id'; AddrWidth=32; IdWidth=1; UserWidth=4},
-    [pscustomobject]@{Name='user_disabled'; AddrWidth=32; IdWidth=4; UserWidth=0}
-)
+$widths = $AxiDefaultWidths
+$seeds = $AxiDefaultSeeds
+$positiveTests = $AxiPositiveSingleSeedTests
+$negativeCases = $AxiNegativeCases
+$profiles = $AxiParameterProfiles
 
 $positiveCount = 0
 $negativeCount = 0
@@ -139,7 +108,7 @@ try {
                 'negative_coverage_merge.log','negative_coverage_report.log',
                 'all_coverage_merge.log','all_coverage_report.log'
             )) {
-                Assert-CleanMergeLog (Join-Path $profileDir $mergeLog)
+                Assert-CleanCoverageLog -Path (Join-Path $profileDir $mergeLog)
             }
             $profileCount++
             Write-Host "PHASE5 PROFILE AUDIT PASS $profileName"

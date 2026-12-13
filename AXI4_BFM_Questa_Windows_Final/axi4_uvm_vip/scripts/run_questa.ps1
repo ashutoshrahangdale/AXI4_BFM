@@ -24,39 +24,8 @@ param(
     [switch]$Gui
 )
 $ErrorActionPreference='Stop'
-function Find-Tool([string]$Name) {
-    if ($QuestaBin) {
-        foreach ($file in @("$Name.exe",$Name)) {
-            $candidate=Join-Path $QuestaBin $file
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return (Resolve-Path -LiteralPath $candidate).Path }
-        }
-        throw "$Name not found in -QuestaBin $QuestaBin"
-    }
-    return (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-}
-function Invoke-Questa([string]$Exe,[string[]]$Arguments) {
-    & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $Exe) returned $LASTEXITCODE" }
-}
-function Find-UvmSource([string]$Hint,[string]$VsimExe) {
-    $candidates=@()
-    if ($Hint) { $candidates+=@($Hint,(Join-Path $Hint 'src'),(Join-Path $Hint 'distrib/src')) }
-    else {
-        $here=Split-Path -Parent $VsimExe
-        for ($i=0; $i -lt 4 -and $here; $i++) {
-            $candidates+= (Join-Path $here 'verilog_src/uvm-1.2/src')
-            $candidates+= (Join-Path $here 'uvm-1.2/src')
-            $here=Split-Path -Parent $here
-        }
-    }
-    foreach ($candidate in $candidates) {
-        if ((Test-Path -LiteralPath (Join-Path $candidate 'uvm_pkg.sv') -PathType Leaf) -and
-            (Test-Path -LiteralPath (Join-Path $candidate 'uvm_macros.svh') -PathType Leaf)) {
-            return (Resolve-Path -LiteralPath $candidate).Path.Replace('\','/')
-        }
-    }
-    throw 'UVM 1.2 source not found. Set UVM_HOME or -UvmHome to the UVM 1.2 root, or its src directory.'
-}
+. (Join-Path $PSScriptRoot 'axi_common.ps1')
+. (Join-Path $PSScriptRoot 'axi_matrix.ps1')
 if ($NoCoverage -and $CodeCoverage) { throw 'Choose -CodeCoverage or -NoCoverage, not both.' }
 if ($Negative -and $Sequence) { throw 'Choose -Negative or -Sequence, not both.' }
 if (($DutAdapter -or $DutFileList) -and ($Topology -eq 'Loopback' -or !$DutAdapter -or !$DutFileList)) {
@@ -79,12 +48,14 @@ if ($Sequence -and $Test -ne 'axi_sequence_test') { throw '-Sequence requires ax
 if ($Test -eq 'axi_negative_test' -and !$Negative) { throw 'Supply -Negative <case>.' }
 if ($Test -eq 'axi_sequence_test' -and !$Sequence) { throw 'Supply -Sequence <name>.' }
 if ($DutFileList) { $DutFileList=(Resolve-Path -LiteralPath $DutFileList).Path }
-$Vsim=Find-Tool 'vsim'; $Vlog=Find-Tool 'vlog'; $Vlib=Find-Tool 'vlib'; $Vmap=Find-Tool 'vmap'
-$uvm=Find-UvmSource $UvmHome $Vsim
+$Vsim=Find-Tool -Name 'vsim' -QuestaBin $QuestaBin
+$Vlog=Find-Tool -Name 'vlog' -QuestaBin $QuestaBin
+$Vlib=Find-Tool -Name 'vlib' -QuestaBin $QuestaBin
+$Vmap=Find-Tool -Name 'vmap' -QuestaBin $QuestaBin
+$uvm=Find-UvmSource -Hint $UvmHome -VsimExe $Vsim
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$profile="$Topology`_d$DataWidth`_a$AddrWidth`_i$IdWidth`_u$UserWidth"
-if ($DutAdapter) { $profile+="_$DutAdapter" }
-if ($CodeCoverage) { $profile+='_code' }
+$profile=Get-AxiProfileName -Topology $Topology -DataWidth $DataWidth -AddrWidth $AddrWidth `
+    -IdWidth $IdWidth -UserWidth $UserWidth -CodeCoverage:$CodeCoverage -Adapter $DutAdapter
 $profileDir=Join-Path $root "sim/questa/$profile"
 $libDir=Join-Path $profileDir '_library'
 $map=(Join-Path $libDir 'modelsim.ini').Replace('\','/')
@@ -109,14 +80,14 @@ try {
         try {
             Remove-Item -LiteralPath 'work','modelsim.ini' -Force -Recurse -ErrorAction SilentlyContinue
             Remove-Item Env:MODELSIM -ErrorAction SilentlyContinue
-            Invoke-Questa $Vmap @('-c')
+            Invoke-Questa -Exe $Vmap -Arguments @('-c')
             $env:MODELSIM=$map
-            Invoke-Questa $Vlib @('work')
-            Invoke-Questa $Vmap @('work',(Join-Path $libDir 'work').Replace('\','/'))
+            Invoke-Questa -Exe $Vlib -Arguments @('work')
+            Invoke-Questa -Exe $Vmap -Arguments @('work',(Join-Path $libDir 'work').Replace('\','/'))
         } finally { Pop-Location }
         $env:MODELSIM=$map
         $common=@('-sv','-work','work','-timescale','1ns/1ps','+define+UVM_NO_DPI',"+incdir+$uvm")
-        Invoke-Questa $Vlog ($common+@((Join-Path $uvm 'uvm_pkg.sv')))
+        Invoke-Questa -Exe $Vlog -Arguments ($common+@((Join-Path $uvm 'uvm_pkg.sv')))
         $defs=@("+define+AXI_DATA_WIDTH=$DataWidth","+define+AXI_ADDR_WIDTH=$AddrWidth",
                 "+define+AXI_ID_WIDTH=$IdWidth","+define+AXI_USER_WIDTH=$UserWidth")
         # Instrument the project sources (and any RTL on its file list), not UVM itself.
@@ -133,8 +104,8 @@ try {
                 $line
             })
             $assembled | Set-Content -LiteralPath $combined -Encoding Ascii
-            Invoke-Questa $Vlog ($common+$defs+@('-f',$combined))
-        } else { Invoke-Questa $Vlog ($common+$defs+@('-f','filelist.f')) }
+            Invoke-Questa -Exe $Vlog -Arguments ($common+$defs+@('-f',$combined))
+        } else { Invoke-Questa -Exe $Vlog -Arguments ($common+$defs+@('-f','filelist.f')) }
         Set-Content -LiteralPath $marker -Value $compileKey -Encoding UTF8
     } elseif (!(Test-Path -LiteralPath $marker) -or !(Test-Path -LiteralPath $map) -or
               (Get-Content -Raw -LiteralPath $marker).Trim() -ne $compileKey) {
@@ -160,17 +131,17 @@ try {
     if ($NoCoverage) { $runArgs+='+AXI_NO_COV' }
     if ($Sequence) { $runArgs+="+AXI_SEQ=$Sequence" }
     if ($Negative) { $runArgs+="+AXI_NEG=$Negative" }
-    Invoke-Questa $Vsim ($options+@('work.top')+$runArgs+$PlusArgs+@('-do','scripts/questa_run.do'))
+    Invoke-Questa -Exe $Vsim -Arguments ($options+@('work.top')+$runArgs+$PlusArgs+@('-do','scripts/questa_run.do'))
     if (!(Test-Path -LiteralPath $transcript) -or !(Select-String -Quiet -LiteralPath $transcript -Pattern '\bAXI_RESULT PASS\b') -or
         (Select-String -Quiet -LiteralPath $transcript -Pattern '\bAXI_RESULT FAIL\b')) {
         throw "Simulation did not pass; inspect $transcript"
     }
     if (!$NoCoverage) {
         if (!(Test-Path -LiteralPath $ucdb)) { throw "No UCDB was saved: $ucdb" }
-        $Vcover=Find-Tool 'vcover'
+        $Vcover=Find-Tool -Name 'vcover' -QuestaBin $QuestaBin
         $reportArgs=@('report','-cvg','-assert','-directive','-details','-nocompactcrossbins')
         if ($CodeCoverage) { $reportArgs+=@('-code','bs') }
-        Invoke-Questa $Vcover ($reportArgs+@('-output',(Join-Path $runDir 'coverage.txt'),$ucdb))
+        Invoke-Questa -Exe $Vcover -Arguments ($reportArgs+@('-output',(Join-Path $runDir 'coverage.txt'),$ucdb))
     }
     Write-Host "PASS $runDir"
 } finally {

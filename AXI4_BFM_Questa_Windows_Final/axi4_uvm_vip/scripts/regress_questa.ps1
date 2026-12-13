@@ -8,21 +8,12 @@ param(
     [switch]$RepairLegacyUcdb
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'axi_common.ps1')
+. (Join-Path $PSScriptRoot 'axi_matrix.ps1')
 if (!$Widths -or !$Seeds) { throw 'Specify at least one width and seed.' }
 if (@($Seeds | Sort-Object -Unique).Count -ne $Seeds.Count) { throw 'Seed list contains duplicates.' }
 if ($RepairLegacyUcdb -and ($IncludeNegative -or $IncludeDemoDuts)) {
     throw '-RepairLegacyUcdb only re-merges positive loopback UCDBs. Omit -IncludeNegative and -IncludeDemoDuts.'
-}
-
-function Find-Tool([string]$Name) {
-    if ($QuestaBin) {
-        foreach ($file in @("$Name.exe",$Name)) {
-            $candidate=Join-Path $QuestaBin $file
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return (Resolve-Path -LiteralPath $candidate).Path }
-        }
-        throw "$Name not found in -QuestaBin $QuestaBin"
-    }
-    return (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 }
 
 function Invoke-CoverageTool([string]$Exe,[string[]]$ToolArgs,[string]$LogPath) {
@@ -35,37 +26,27 @@ function Invoke-CoverageTool([string]$Exe,[string[]]$ToolArgs,[string]$LogPath) 
     $ErrorActionPreference='Stop'
     Set-Content -LiteralPath $LogPath -Value $lines -Encoding UTF8
     foreach ($line in $lines) { Write-Host $line }
-    $err='^\s*(?:#\s*)?(?:\*\*\s*(?:Error|Fatal)\b|Errors:\s*[1-9][0-9]*\b)|\bvcover-6854\b'
-    if ($code -ne 0 -or ($lines -match $err)) {
+    if ($code -ne 0 -or ($lines -match $AxiCoverageErrorPattern)) {
         throw "$(Split-Path -Leaf $Exe) failed (exit $code); see $LogPath"
-    }
-}
-
-function Require-File([string]$Path) {
-    if (!(Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -le 0) {
-        throw "Missing or empty artifact: $Path"
     }
 }
 
 $scriptPath=Join-Path $PSScriptRoot 'run_questa.ps1'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$negativeCases=@('4k','reserved','wrap_len','wrap_align','oversize','bad_len','cache','strobe',
-    'early_wlast','missing_wlast','early_rlast','missing_rlast','early_b','early_r',
-    'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay',
-    'awunstable','arunstable','bunstable','runstable')
+$negativeCases=$AxiNegativeCases
 $positiveRuns=@(
-    foreach ($test in @('axi_smoke_test','axi_directed_test','axi_protocol_test','axi_error_test','axi_reset_test','axi_ingress_backpressure_test')) {
+    foreach ($test in $AxiPositiveSingleSeedTests) {
         [pscustomobject]@{Test=$test; Seed=$Seeds[0]}
     }
     foreach ($seed in $Seeds) {
-        foreach ($test in @('axi_random_test','axi_stress_test')) { [pscustomobject]@{Test=$test; Seed=$seed} }
+        foreach ($test in $AxiPositiveAllSeedTests) { [pscustomobject]@{Test=$test; Seed=$seed} }
     }
 )
 $base=@{AddrWidth=$AddrWidth;IdWidth=$IdWidth;UserWidth=$UserWidth;QuestaBin=$QuestaBin;UvmHome=$UvmHome}
 $reportArgs=@('report','-cvg','-assert','-directive','-details','-nocompactcrossbins')
 if ($CodeCoverage) { $base.CodeCoverage=$true; $reportArgs+=@('-code','bs') }
-$vcover=Find-Tool 'vcover'
-if ($RepairLegacyUcdb) { $vsim=Find-Tool 'vsim' }
+$vcover=Find-Tool -Name 'vcover' -QuestaBin $QuestaBin
+if ($RepairLegacyUcdb) { $vsim=Find-Tool -Name 'vsim' -QuestaBin $QuestaBin }
 
 Push-Location $root
 try {
