@@ -47,6 +47,24 @@ try { Require-File -Path ($tmp + '.missing') -Context 'smoke' } catch { $threw =
 Check 'Require-File missing throws' $threw
 Remove-Item -LiteralPath $tmp -Force
 
+# --- Assert-CoveragePercent ----------------------------------------------------
+# A report at or above the floor returns its percentage.
+Set-Content -LiteralPath $tmp -Value 'TOTAL COVERGROUP COVERAGE: 100.00%  COVERGROUP TYPES: 9'
+Check 'Assert-CoveragePercent returns 100.00' ((Assert-CoveragePercent -ReportPath $tmp -Floor 95) -eq 100.00)
+# A report below the floor must throw rather than return a number.
+$threw = $false
+try { Assert-CoveragePercent -ReportPath $tmp -Floor 100.01 | Out-Null } catch { $threw = $true }
+Check 'Assert-CoveragePercent below floor throws' $threw
+# A report with no TOTAL line must throw; silence is not a pass.
+Set-Content -LiteralPath $tmp -Value 'no coverage totals here'
+$threw = $false
+try { Assert-CoveragePercent -ReportPath $tmp -Floor 1 | Out-Null } catch { $threw = $true }
+Check 'Assert-CoveragePercent missing line throws' $threw
+# A missing report must throw.
+$threw = $false
+try { Assert-CoveragePercent -ReportPath ($tmp + '.missing') -Floor 1 | Out-Null } catch { $threw = $true }
+Check 'Assert-CoveragePercent missing report throws' $threw
+
 # --- Assert-CleanCoverageLog --------------------------------------------------
 Set-Content -LiteralPath $tmp -Value 'vcover merge ok'
 Assert-CleanCoverageLog -Path $tmp

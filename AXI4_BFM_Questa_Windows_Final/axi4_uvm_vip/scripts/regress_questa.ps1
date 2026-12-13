@@ -120,7 +120,8 @@ try {
             Remove-Item -LiteralPath $merged,$report -Force -ErrorAction SilentlyContinue
             throw
         }
-        Write-Host "COVERAGE MERGE PASS $report ($($ucdbs.Count) positive runs)"
+        $coveragePercent = Assert-CoveragePercent -ReportPath $report -Floor 85
+        Write-Host "COVERAGE MERGE PASS $report ($($ucdbs.Count) positive runs, ${coveragePercent}% of covergroup bins)"
 
         if ($IncludeNegative) {
             # Keep intentionally injected checker failures separate from positive
@@ -156,8 +157,10 @@ try {
                 Remove-Item -LiteralPath $negativeMerged,$negativeReport,$allMerged,$allReport -Force -ErrorAction SilentlyContinue
                 throw
             }
-            Write-Host "NEGATIVE COVERAGE MERGE PASS $negativeReport ($($negativeUcdbs.Count) negative runs)"
-            Write-Host "COMBINED COVERAGE MERGE PASS $allReport ($($allInputs.Count) total runs)"
+            $negativePercent = Assert-CoveragePercent -ReportPath $negativeReport -Floor 45
+            Write-Host "NEGATIVE COVERAGE MERGE PASS $negativeReport ($($negativeUcdbs.Count) negative runs, ${negativePercent}% of covergroup bins)"
+            $allPercent = Assert-CoveragePercent -ReportPath $allReport -Floor 95
+            Write-Host "COMBINED COVERAGE MERGE PASS $allReport ($($allInputs.Count) total runs, ${allPercent}% of covergroup bins)"
         }
     }
 } finally { Pop-Location }
