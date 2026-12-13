@@ -16,8 +16,13 @@ function Check($name, $cond) {
 }
 
 # --- axi_matrix: counts must match the historical scripts exactly -------------
+# These pin the campaign shape. If you add a test to axi_matrix.ps1, update the
+# expected count here in the same change: the collector and closure auditor
+# derive from the matrix, but this self-test is a hand-checked consistency gate
+# and will fail loudly on a mismatch (which is how the virtual/factory tests
+# were caught after they were added to the matrix).
 Check 'negative case count 25'      ($AxiNegativeCases.Count -eq 25)
-Check 'single-seed tests 6'         ($AxiPositiveSingleSeedTests.Count -eq 6)
+Check 'single-seed tests 8'         ($AxiPositiveSingleSeedTests.Count -eq 8)
 Check 'all-seed tests 2'            ($AxiPositiveAllSeedTests.Count -eq 2)
 Check 'parameter profiles 3'        ($AxiParameterProfiles.Count -eq 3)
 Check 'default widths 4'            ($AxiDefaultWidths.Count -eq 4)
