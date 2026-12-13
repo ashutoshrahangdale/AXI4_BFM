@@ -53,6 +53,15 @@ jobs:
         working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
         run: python validation/slang_check.py "$GITHUB_WORKSPACE/uvm/uvm-core-main"
 
+      # axi_geometry_tb.sv is a self-checking testbench for the axi_util
+      # addressing helpers, but it is not in filelist.f, so nothing in the
+      # normal compile or the regression ever sees it. Its only documented
+      # invocation is a manual Verilator command in validation/README.md.
+      # This at least proves it still compiles against the current axi_math.svh.
+      - name: Compile-check standalone geometry testbench
+        working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
+        run: python validation/geometry_check.py
+
   powershell-selftest:
     name: shared-script selftest
     runs-on: windows-latest
