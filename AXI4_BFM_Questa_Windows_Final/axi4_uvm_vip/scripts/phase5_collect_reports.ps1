@@ -4,28 +4,22 @@ param(
     [string]$ZipPath = ''
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'axi_common.ps1')
+. (Join-Path $PSScriptRoot 'axi_matrix.ps1')
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'phase5_closure_evidence' }
 if (!$ZipPath) { $ZipPath = Join-Path $root 'phase5_closure_evidence.zip' }
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 $ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
 
-$widths = @(32,64,128,256)
-$profiles = @(
-    [pscustomobject]@{AddrWidth=40; IdWidth=4; UserWidth=4},
-    [pscustomobject]@{AddrWidth=32; IdWidth=1; UserWidth=4},
-    [pscustomobject]@{AddrWidth=32; IdWidth=4; UserWidth=0}
-)
-$positiveTests = @(
-    'axi_smoke_test','axi_directed_test','axi_protocol_test','axi_error_test',
-    'axi_reset_test','axi_ingress_backpressure_test'
-)
-$negativeCases = @(
-    '4k','reserved','wrap_len','wrap_align','oversize','bad_len','cache','strobe',
-    'early_wlast','missing_wlast','early_rlast','missing_rlast','early_b','early_r',
-    'bad_bid','bad_rid','duplicate_b','unexpected_b','wunstable','missing_b','normal_exokay',
-    'awunstable','arunstable','bunstable','runstable'
-)
+# The matrix owns the widths, profiles, tests and negative cases. The seed list
+# is the one the regression runs; keep it in sync with $AxiDefaultSeeds.
+$widths = $AxiDefaultWidths
+$seeds = $AxiDefaultSeeds
+$profiles = $AxiParameterProfiles
+$positiveTests = $AxiPositiveSingleSeedTests
+$positiveAllSeedTests = $AxiPositiveAllSeedTests
+$negativeCases = $AxiNegativeCases
 
 $regressionLog = Join-Path $root 'phase5_full_regression.txt'
 if (!(Test-Path -LiteralPath $regressionLog -PathType Leaf)) {
@@ -59,18 +53,19 @@ function Copy-EvidenceFile([string]$Source,[string]$Destination) {
 
 foreach ($profile in $profiles) {
     foreach ($width in $widths) {
-        $profileName = 'Loopback_d{0}_a{1}_i{2}_u{3}' -f $width,$profile.AddrWidth,$profile.IdWidth,$profile.UserWidth
+        $profileName = Get-AxiProfileName -Topology 'Loopback' -DataWidth $width `
+            -AddrWidth $profile.AddrWidth -IdWidth $profile.IdWidth -UserWidth $profile.UserWidth
         $sourceProfile = Join-Path $root (Join-Path 'sim/questa' $profileName)
         $destinationProfile = Join-Path $OutputDirectory $profileName
 
         $runTags = New-Object System.Collections.Generic.List[string]
-        foreach ($test in $positiveTests) { $runTags.Add(('{0}_s11' -f $test)) }
-        foreach ($seed in @(11,37,101)) {
-            foreach ($test in @('axi_random_test','axi_stress_test')) {
+        foreach ($test in $positiveTests) { $runTags.Add(('{0}_s{1}' -f $test,$seeds[0])) }
+        foreach ($seed in $seeds) {
+            foreach ($test in $positiveAllSeedTests) {
                 $runTags.Add(('{0}_s{1}' -f $test,$seed))
             }
         }
-        foreach ($scenario in $negativeCases) { $runTags.Add(('axi_negative_test_s11_{0}' -f $scenario)) }
+        foreach ($scenario in $negativeCases) { $runTags.Add(('axi_negative_test_s{0}_{1}' -f $seeds[0],$scenario)) }
 
         foreach ($tag in $runTags) {
             $src = Join-Path (Join-Path $sourceProfile $tag) 'transcript.log'
@@ -104,14 +99,31 @@ foreach ($profile in $profiles) {
 }
 
 Copy-EvidenceFile (Join-Path $root 'phase5_full_regression.txt') (Join-Path $OutputDirectory 'phase5_full_regression.txt')
-$manifest.Insert(0,'AXI4 BFM Phase 5 closure evidence manifest')
-$manifest.Insert(1,'Expected: 444 simulation transcripts, 36 merged text reports, 36 UCDBs, 72 coverage merge/report logs, one full console log.')
-$manifest.Insert(2,('Observed: transcripts={0}, reports={1}, UCDBs={2}, merge_logs={3}' -f $transcriptCount,$reportCount,$ucdbCount,$mergeLogCount))
-$manifest | Set-Content -LiteralPath (Join-Path $OutputDirectory 'MANIFEST.txt') -Encoding UTF8
 
-if ($transcriptCount -ne 444 -or $reportCount -ne 36 -or $ucdbCount -ne 36 -or $mergeLogCount -ne 72) {
-    throw "Unexpected evidence package totals: transcripts=$transcriptCount reports=$reportCount UCDBs=$ucdbCount merge_logs=$mergeLogCount"
+# Expected totals are derived from the matrix instead of counted literals, so
+# adding a test or negative case can never leave the collector stale. For the
+# signed-off matrix this reproduces the published 444/36/36/72 package exactly.
+$expectedTranscripts = $profiles.Count * $widths.Count *
+    ($positiveTests.Count + ($positiveAllSeedTests.Count * $seeds.Count) + $negativeCases.Count)
+$expectedReports = $profiles.Count * $widths.Count * 3
+$expectedUcdbs = $expectedReports
+$expectedMergeLogs = $profiles.Count * $widths.Count * 6
+$expected = ('{0} simulation transcripts, {1} merged text reports, {2} UCDBs, {3} coverage merge/report logs, one full console log' -f
+    $expectedTranscripts, $expectedReports, $expectedUcdbs, $expectedMergeLogs)
+$observed = ('transcripts={0}, reports={1}, UCDBs={2}, merge_logs={3}' -f
+    $transcriptCount, $reportCount, $ucdbCount, $mergeLogCount)
+$manifest.Insert(0,'AXI4 BFM Phase 5 closure evidence manifest')
+$manifest.Insert(1,('Expected: {0}.' -f $expected))
+$manifest.Insert(2,('Observed: {0}' -f $observed))
+$manifest | Set-Content -LiteralPath (Join-Path $OutputDirectory 'MANIFEST.txt') -Encoding UTF8
+Write-Host "Expected: $expected"
+Write-Host "Observed: $observed"
+
+if ($transcriptCount -ne $expectedTranscripts -or $reportCount -ne $expectedReports -or
+    $ucdbCount -ne $expectedUcdbs -or $mergeLogCount -ne $expectedMergeLogs) {
+    throw "Unexpected evidence package totals: $observed (expected: $expected)"
 }
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
 [System.IO.Compression.ZipFile]::CreateFromDirectory(
