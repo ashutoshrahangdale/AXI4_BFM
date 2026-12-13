@@ -1,0 +1,65 @@
+name: static-checks
+
+# What this can and cannot do.
+#
+# A hosted runner has no QuestaSim, so this workflow never simulates. It runs
+# the two checks that need no simulator licence:
+#
+#   1. validation/slang_check.py - compiles the whole bench against Accellera
+#      UVM for all 7 supported parameter profiles. This catches the class of
+#      error a text search cannot, for example a typedef placed in $unit scope
+#      that package members cannot reference.
+#   2. scripts/axi_scripts_selftest.ps1 - behavioural checks on the shared
+#      PowerShell helpers and the regression matrix.
+#
+# It is a fast gate, not a replacement for the Questa regression.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  systemverilog:
+    name: slang compile (7 profiles)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install pyslang
+        run: pip install pyslang
+
+      # slang_check.py needs a directory containing uvm_pkg.sv. Accellera's
+      # uvm-core keeps it at src/uvm_pkg.sv, which the script already probes.
+      - name: Fetch Accellera UVM
+        run: |
+          curl -sSL -o uvm.zip \
+            https://codeload.github.com/accellera-official/uvm-core/zip/refs/heads/main
+          python -c "import zipfile; zipfile.ZipFile('uvm.zip').extractall('uvm')"
+
+      # One invocation compiles all 7 profiles and exits non-zero if any of them
+      # reports an error, so there is no matrix here: it would run the same
+      # check seven times.
+      - name: Compile bench against UVM
+        working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
+        run: python validation/slang_check.py "$GITHUB_WORKSPACE/uvm/uvm-core-main"
+
+  powershell-selftest:
+    name: shared-script selftest
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run axi_scripts_selftest.ps1
+        working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\axi_scripts_selftest.ps1

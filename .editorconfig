@@ -1,0 +1,77 @@
+root = true
+
+# Editor defaults for the AXI4 BFM project.
+#
+# The settings below were measured from the existing tree rather than assumed:
+# no file in the repository uses tab indentation, so indent_style is pinned to
+# space everywhere. Widths differ per language and are set accordingly.
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+# SystemVerilog. 4-space structure is dominant (1497 lines at 4, against 996 at
+# 2); the 2-space lines are continuation and alignment inside a 4-space block.
+# 6- and 8-space lines are alignment within that structure, so no width below 4
+# can be inferred safely and editorconfig only applies structure at line start.
+[*.{sv,svh}]
+indent_size = 4
+
+# PowerShell. Strictly 4-space stepped (4/8/12/16 dominate), so the structural
+# width is unambiguous here.
+[*.{ps1,psm1}]
+indent_size = 4
+
+# Build and source lists.
+[{Makefile,makefile,*.mk}]
+indent_style = tab
+indent_size = 4
+
+[*.{f,do}]
+indent_size = 4
+
+# Markdown. Prose and tables sit at 2; deeper indentation in these files is
+# deliberate (nested lists and the ASCII-art diagrams in docs/03), so no width
+# rule is applied here - only the whitespace rules from [*].
+[*.md]
+indent_size = 2
+trim_trailing_whitespace = false
+
+# Python (validation/slang_check.py). Standard 4-space.
+[*.py]
+indent_size = 4
+
+# Binary documents: no text rules apply, and forcing utf-8 would be wrong.
+[*.{pdf,docx,xlsx,png,jpg}]
+charset = unset
+end_of_line = unset
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+# Data and generated evidence: never hand-edited, keep bytes as produced.
+#
+# end_of_line MUST be unset here. The [*] rule sets lf, and the evidence files
+# are CRLF (all_merged_*.txt) or mixed (phase2_full_regression.txt); inheriting
+# lf would make an editor rewrite every line ending on save. That is the same
+# corruption .gitattributes marks these files "-text" to prevent, so the two
+# files would otherwise contradict each other.
+[*.{txt,log,csv,ucdb,vpd,wlf}]
+end_of_line = unset
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+# Archive: binary container, so no text rule applies. It contains raw CRLF bytes
+# internally, which is another reason not to inherit end_of_line = lf.
+[*.zip]
+charset = unset
+end_of_line = unset
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+# Windows batch files must keep CRLF (see .gitattributes); the rest of the
+# repository is LF.
+[*.{cmd,bat}]
+end_of_line = crlf
