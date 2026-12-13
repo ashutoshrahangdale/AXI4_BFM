@@ -95,6 +95,14 @@ verilator --binary --timing --assert -Wno-fatal -CFLAGS -std=c++20 \
 ./obj_dir/Vaxi_geometry_tb
 ```
 
+That command needs Verilator with parameterized class support, so it is not part of the Questa regression and `axi_geometry_tb.sv` is not in `filelist.f`. Because nothing else compiled it, a change to `axi_math.svh` could have broken this testbench silently. `validation/geometry_check.py` closes that gap with pyslang, which is already needed for `slang_check.py`, and CI runs it:
+
+```sh
+python validation/geometry_check.py
+```
+
+This resolves the design and reports compile errors only; it does not elaborate or simulate, so it does not prove the assertions still pass. Running the Verilator command above remains the only way to execute them.
+
 Loopback smoke reproduced with a recent class/UVM-capable Verilator and a compatible C++ compiler; randomized tests also use an installed solver (this run used Z3):
 
 ```sh
