@@ -1,0 +1,70 @@
+# Line-ending and diff policy.
+#
+# The repository holds a mix by necessity, not by accident: run_questa.cmd is
+# CRLF (cmd.exe misparses LF-only batch files in some constructs), while the
+# PowerShell and SystemVerilog sources are LF. These rules make that explicit
+# so a Windows checkout with core.autocrlf enabled cannot rewrite the .cmd file
+# or leave the tree permanently dirty.
+
+# Default: normalise text to LF in the repository.
+* text=auto eol=lf
+
+# cmd.exe requires CRLF, and run_questa.cmd is already committed with CRLF.
+# It must be marked "-text", not "text eol=crlf": a "text" file is normalised to
+# LF inside the repository, so "eol=crlf" can only ever be a checkout filter and
+# git would report the committed CRLF blob as permanently modified. "-text"
+# stores and checks out the bytes verbatim, so the working tree stays clean and
+# the file keeps the CRLF that cmd.exe needs.
+*.cmd -text
+*.bat -text
+
+# PowerShell and SystemVerilog sources are LF. Pinning them keeps byte-identical
+# hunks on Linux and Windows and stops CRLF churn in review diffs.
+*.ps1 text eol=lf
+*.psm1 text eol=lf
+*.sv text eol=lf
+*.svh text eol=lf
+*.f text eol=lf
+*.do  text eol=lf
+Makefile text eol=lf
+*.md  text eol=lf
+
+# Binary assets: never diff, never convert.
+*.pdf  binary
+*.docx binary
+*.zip  binary
+*.png  binary
+*.jpg  binary
+*.xlsx binary
+
+# Linguist hints: keep requirement/verification docs the dominant language so
+# the repository is not reported as PowerShell.
+*.ps1  linguist-language=PowerShell
+*.sv   linguist-detectable=true
+*.svh  linguist-detectable=true
+*.md   linguist-documentation=true
+docs/* linguist-documentation=true
+
+# Collapse generated evidence into one line each in review diffs. The files stay
+# tracked (they are the sign-off record) but their full contents are not useful
+# to read in a diff.
+all_merged_*.txt               -diff
+phase2_full_regression.txt     -diff
+phase5_full_regression.txt     -diff
+validation/linux_results.txt   -diff
+*.ucdb                         -diff
+*.zip                          -diff
+docs/*.pdf                     -diff
+docs/*.docx                    -diff
+
+# Evidence files are byte-exact records: docs/13_phase5_current_main_signoff.md
+# cites per-file byte sizes and SHA-256 for the archived entries, and several of
+# these files are that evidence, stored with the CRLF their producing tool wrote
+# (phase2_full_regression.txt is even mixed). Marking them "-text" keeps their
+# bytes verbatim, so no checkout or renormalisation can shorten them by one byte
+# per line and break the manifest.
+all_merged_*.txt               -text
+phase2_full_regression.txt     -text
+phase5_full_regression.txt     -text
+validation/linux_results.txt   -text
+phase5_closure_evidence.zip    -text
