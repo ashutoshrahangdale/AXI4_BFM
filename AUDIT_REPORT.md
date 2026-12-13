@@ -533,22 +533,20 @@ then in the checker:
 
 ---
 
-## B-16 · [RISK] **Low** — `AXI_INJECT_MISSING_RLAST` is applied unconditionally and is not counted
+## B-16 · **[WITHDRAWN — MY ERROR]** — `AXI_INJECT_MISSING_RLAST` is ungated, and correctly so
 
 | Field | Value |
 |---|---|
-| **File** | `slave/axi_slave_driver.sv:257` |
+| **File** | `slave/axi_slave_driver.sv:343` |
 | **Symbol** | `if(cfg.inject==AXI_INJECT_MISSING_RLAST) last_bit=0;` |
 
-**Problem.** Every other injection is gated by `!mutation` and sets `mutation=1` or increments a counter (`:199-201`, `:206-214`, `:217`, `:241-243`, `:249-251`, `:255-256`). The `MISSING_RLAST` branch is **not** gated and **not** counted, so it silently strips `RLAST` from *every* read beat for the duration of the injection window. `retire_r` (`:226`) compensates by using `beat==beats()-1 || RLAST`, so the slave does not hang — but the burst terminates by beat count while the master's `a_rlast` assertion (`axi_protocol_checker.sv:213`) fires on every beat.
+**What I originally claimed.** That this branch, unlike its siblings, is neither gated by `!mutation` nor marks `mutation=1`, so it strips `RLAST` from *every* read beat and makes `AXI_P_RLAST` fire once per beat — turning a passing negative test into a flaky one.
 
-**Why it is a RISK.** The negative test expects **exactly one** diagnostic (`axi_error_test.sv:39`). If the checker reports `AXI_P_RLAST` more than once in the window, `AXI_NEG_COUNT` fails — and the repository's campaign shows these cases passing, which means the injection window is narrow enough to catch a single burst. But the behaviour is a property of the window length, not of the code. Any change to the sequence timing can turn a passing negative test into a flaky one.
+**Why that is wrong.** `RLAST=0` *matches* the checker's expectation on every non-final beat. The checker asserts `bus.RLAST === (c.next_beat==c.d.len)` (`axi_protocol_checker.sv:226`), so suppressing `RLAST` can only violate the property on the **final** beat of a burst. Measured against the committed evidence: all **12 profiles** of `axi_negative_test_s11_missing_rlast` report exactly `AXI_P_RLAST` once, `AXI_PROTOCOL_DIAGNOSTICS=1`, `AXI_RESULT PASS`. The scenario also runs a single 4-beat read (`axi_error_sequence.sv:136`) and then clears `cfg.slave_cfg.inject` before its recovery transaction (`:173-175`), so the window does not extend past the burst in the first place.
 
-**Recommended fix.** Apply the same single-shot discipline as its siblings.
+**And the recommended fix would have broken it.** Gating on `!mutation` and setting `mutation=1` sets the flag on beat 0. `mutation` suppresses every *later* injection (`:319`, `:342-343`), so from beat 1 on `last_bit` reverts to its natural value — and the **final** beat, the only one that can violate, sends a correct `RLAST=1`. The checker then reports nothing, `catcher.hits` is 0, and `axi_error_test.sv:39` fails with `AXI_NEG_COUNT … expected exactly one AXI_P_RLAST; got 0`. That is why its sibling `EARLY_RLAST` *does* need the gate: forcing `last_bit=1` violates the property on beat 0, so without `mutation` it would fire once per beat.
 
-```systemverilog
-if(!mutation && cfg.inject==AXI_INJECT_MISSING_RLAST) begin last_bit=0; mutation=1; end
-```
+**The asymmetry is real and deliberate.** `EARLY_RLAST` changes a value that is correct, so it must be single-shot. `MISSING_RLAST` clears a value that is already 0 for all but one beat, so it is single-shot by construction. Applying "the same discipline as its siblings" here would delete the test's only diagnostic. No code change.
 
 ---
 
@@ -793,7 +791,7 @@ Grouped by what a buyer would actually test.
 | **B-13** | Make `axi_driver` the real base class and delete the duplicated config fetch. | 2 h |
 | **B-19** | Split `axi_directed_test.sv` into purpose-named files. | 1 h |
 | **B-14** | Emit a sequence manifest at `report_phase`. | 1 h |
-| **B-16** | Gate `MISSING_RLAST` on `!mutation` and set `mutation`. | 10 min |
+| **B-16** | Withdrawn — see the finding. The injection is single-shot by construction; the proposed gate would suppress the final-beat diagnostic and fail `AXI_NEG_COUNT`. | — |
 | **B-17** | Make the exclusive constraint constructive (`inside {1,2,…,128}`). | 15 min |
 | **B-15** | Centralise `user_matters()`; replace the 12 inline `USER_WIDTH==0` guards. | 1 h |
 | **B-20** | Per-use-site inheritance comment for the macro (no code change). | 30 min |
@@ -813,7 +811,7 @@ Questa in the audit sandbox; the simulation-level checks are listed at the end.
 | ID | Status | Change |
 |---|---|---|
 | **B-05** | **Retracted** | Not a defect. `enable_scoreboard=0` belongs to `axi_negative_test`, which injects deliberate bus mutations; disabling checking there is correct. `axi_error_test` runs with the scoreboard enabled. No code change. |
-| **B-01** | **Fixed** | `Assert-AssertionCoverage` in `axi_common.ps1` plus `$AxiRequiredCoverBins` in `axi_matrix.ps1`; `regress_questa.ps1` now gates the six `cover property` bins; `run_questa.ps1` passes `-assert cover` to `vlog` and `-assert debug` to `vsim`. |
+| **B-01** | **Fixed, after one wrong turn** | `Assert-AssertionCoverage` in `axi_common.ps1` plus `$AxiRequiredCoverBins` in `axi_matrix.ps1`; `regress_questa.ps1` gates the six `cover property` bins. The first cut also passed `-assert cover` to `vlog` and `-assert debug` to `vsim`; **neither option exists**, `vlog` rejects it as `vlog-1902` and every compile failed. No flag was ever needed — see below. |
 | **B-02** | **Fixed** | `axi_if.sv` declares the variant in its header and `$fatal`s if `AWLOCK`/`ARLOCK` are not 1 bit (AXI3/ACE/AXI4-Lite out of scope). |
 | **B-03** | **Reframed, not asserted** | My original recommendation was **wrong**: a strict "locked AW must match a preceding locked AR" assertion is non-conformant, because a failed exclusive legitimately returns `OKAY` and `axi_error_sequence.sv:19,22` rely on it. Replaced with informational counters (`AXI_EXCLUSIVE_PAIRING paired=/unpaired=`) so both outcomes are observable without inventing a rule. |
 | **B-08** | **Fixed** | New `axi_virtual_sequencer.sv`, built unconditionally in `axi_env`, handles published in `connect_phase`; `axi_base_sequence` uses `uvm_declare_p_sequencer` with the `uvm_config_db` path retained as a fallback so all 32 existing sequences still work; `axi_virtual_smoke_seq` + `axi_virtual_sequence_test` prove it. |

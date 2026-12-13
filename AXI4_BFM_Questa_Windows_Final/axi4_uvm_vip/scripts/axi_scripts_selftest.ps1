@@ -326,6 +326,56 @@ Check 'resolve nested relative path' (
 Check 'resolve normalises dot segments' (
     (Resolve-AxiPath -Path '.\a\..\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check')
 
+# --- source guards for defects no static compile can see ---------------------
+# These scan the SystemVerilog directly. Every check below pins a bug that
+# compiled cleanly and would only have failed at simulation time, on the
+# simulator host, after the campaign was launched. pyslang cannot catch them:
+# the offending construct is legal SystemVerilog, it just fatals at runtime.
+$proj = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+function Get-ProjText([string]$rel) {
+    $p = Join-Path $proj $rel
+    if (!(Test-Path -LiteralPath $p)) { return '' }
+    return (Get-Content -LiteralPath $p -Raw)
+}
+
+# `uvm_declare_p_sequencer(X) is an unconditional cast plus `uvm_fatal("DCLPSQ")
+# on failure, executed from start() before pre_start(). axi_base_sequence is the
+# PHYSICAL sequence base and is started on axi_sequencer; axi_sequencer and
+# axi_virtual_sequencer are unrelated siblings, so declaring the virtual
+# sequencer there killed all 26 run_named call sites at runtime.
+$baseSeq = Get-ProjText 'sequences/axi_base_sequence.sv'
+# Scan CODE ONLY. The explanatory comment above legitimately names
+# `uvm_declare_p_sequencer, so matching the whole file would fail on prose.
+$baseSeqCode = (($baseSeq -split "`n") |
+    Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+Check 'physical sequence base declares no p_sequencer cast' (
+    $baseSeqCode -notmatch 'uvm_declare_p_sequencer')
+Check 'physical sequence base resolves cfg from env_cfg' (
+    $baseSeqCode -match 'uvm_config_db#\(cfg_t\)::get\(get_sequencer\(\)')
+# The virtual sequence legitimately declares it, and must keep doing so.
+$vseq = Get-ProjText 'sequences/axi_concurrent_sequence.sv'
+Check 'virtual sequence keeps its p_sequencer declaration' (
+    $vseq -match 'uvm_declare_p_sequencer\(vsqr_t\)')
+# Slave policy sequences run on the slave sequencer, so their declaration is
+# also legitimate; assert the pairing rather than the presence.
+$slvSeq = Get-ProjText 'slave/axi_slave_sequencer.sv'
+Check 'slave sequences declare the slave sequencer' (
+    ($slvSeq -match 'uvm_declare_p_sequencer\(sqr_t\)') -and
+    ($slvSeq -match 'typedef axi_slave_sequencer #\(`AXI_VIP_ARGS\) sqr_t'))
+
+# vlog has no -assert option; Questa rejects it as vlog-1902 and every compile
+# in the campaign fails. Assertion and directive coverage come from vsim's
+# -coverage alone, which is how the committed evidence was produced.
+$runQ = Get-ProjText 'scripts/run_questa.ps1'
+# Code only, for the same reason: the comments here quote the forbidden flags.
+$runQCode = (($runQ -split "`n") |
+    Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+$vlogLine = ([regex]::Matches($runQCode, '(?m)^\s*\$common\s*=.*$') | ForEach-Object { $_.Value }) -join "`n"
+Check 'vlog arguments carry no -assert' ($vlogLine -notmatch "'-assert'")
+Check 'vsim collects assertion coverage without -assert' (
+    ($runQCode -match "'-coverage','-cvgperinstance'") -and
+    ($runQCode -notmatch "'-assert'\s*,\s*'debug'"))
+
 Write-Host ''
 if ($fail) { Write-Host "SMOKE FAIL: $fail check(s) failed"; exit 1 }
 Write-Host 'SMOKE PASS: all shared-script checks passed'

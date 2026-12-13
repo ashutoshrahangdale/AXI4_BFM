@@ -51,9 +51,13 @@ my_vseq v = my_vseq::type_id::create("v");
 v.start(env.virtual_sequencer);
 ```
 
-### What this replaced
+### What a *physical* sequence does — and why it must not declare a virtual `p_sequencer`
 
-Sequences previously resolved their config with `uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg)`. That still works and is still the fallback in [`axi_base_sequence.sv`](../sequences/axi_base_sequence.sv) `pre_start()`, so any sequence started on a bare sequencer keeps running unchanged. The virtual sequencer is preferred because it supplies the config directly and gives a virtual sequence somewhere to stand.
+[`axi_base_sequence.sv`](../sequences/axi_base_sequence.sv) resolves its config with `uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg)` and **deliberately does not** call `` `uvm_declare_p_sequencer ``. Every physical sequence is started on `env.master_agent.sequencer`, an `axi_sequencer`.
+
+This is not a style choice. `` `uvm_declare_p_sequencer(X) `` expands to an unconditional `$cast(p_sequencer, m_sequencer)` followed by `` `uvm_fatal("DCLPSQ") `` when the cast fails, and it runs from `start()` → `set_item_context()` → `set_sequencer()` *before* `pre_start()`, so no configuration lookup can rescue it. `axi_sequencer` and `axi_virtual_sequencer` are unrelated siblings — both extend `uvm_sequencer`, with different specialisations — so the cast can never succeed. An earlier revision of this guide recommended declaring `axi_virtual_sequencer` on the physical base class; doing so kills every physical sequence at runtime.
+
+Declare `` `uvm_declare_p_sequencer `` only on a sequence that is actually started on that sequencer type: `axi_virtual_sequencer` for virtual sequences (as in section 1) and `axi_slave_sequencer` for slave policy sequences (as in section 5).
 
 ---
 
