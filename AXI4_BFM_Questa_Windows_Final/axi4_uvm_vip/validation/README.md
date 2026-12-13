@@ -103,6 +103,14 @@ python validation/geometry_check.py
 
 This resolves the design and reports compile errors only; it does not elaborate or simulate, so it does not prove the assertions still pass. Running the Verilator command above remains the only way to execute them.
 
+Documentation against evidence, also in CI:
+
+```sh
+python validation/evidence_check.py
+```
+
+Phase docs state evidence file names and coverage percentages that cannot be re-derived by reading the source. `evidence_check.py` reads `phase5_closure_evidence.zip` and checks two things without a simulator: every backticked filename in a signed-off phase doc exists in the tree, and the percentage tables in `docs/12` and `docs/13` match the committed archive. The coverage comparison truncates to two decimals because that is how Questa prints a bin percentage - the `ID=1, USER=4` profile is 369/397, shown as `92.94%` and not `92.95%`.
+
 Loopback smoke reproduced with a recent class/UVM-capable Verilator and a compatible C++ compiler; randomized tests also use an installed solver (this run used Z3):
 
 ```sh
