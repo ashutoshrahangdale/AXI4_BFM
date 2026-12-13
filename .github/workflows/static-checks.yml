@@ -55,12 +55,35 @@ jobs:
 
       # axi_geometry_tb.sv is a self-checking testbench for the axi_util
       # addressing helpers, but it is not in filelist.f, so nothing in the
-      # normal compile or the regression ever sees it. Its only documented
-      # invocation is a manual Verilator command in validation/README.md.
-      # This at least proves it still compiles against the current axi_math.svh.
+      # normal compile or the regression ever sees it.
+      #
+      # Two layers, because they prove different things:
+      #   geometry_check.py  resolves the design with pyslang and reports
+      #                      compile errors. It does not elaborate, so it
+      #                      cannot prove the assertions pass.
+      #   the Verilator step below actually EXECUTES the $fatal assertions at
+      #                      DATA_WIDTH 32/64/128/256 and requires the
+      #                      AXI_GEOMETRY PASS marker from every case.
       - name: Compile-check standalone geometry testbench
         working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
         run: python validation/geometry_check.py
+
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends verilator
+
+      # A green run must be provable: count the PASS markers and check every
+      # width reported. Silence would otherwise look like success.
+      - name: Run geometry assertions (Verilator)
+        working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
+        run: |
+          verilator --binary --timing --assert -Wno-fatal -CFLAGS -std=c++20 \
+            -Ipackage --top-module axi_geometry_tb validation/axi_geometry_tb.sv
+          ./obj_dir/Vaxi_geometry_tb | tee geometry.log
+          for w in 32 64 128 256; do
+            grep -q "AXI_GEOMETRY PASS DATA_WIDTH=$w" geometry.log \
+              || { echo "::error::no AXI_GEOMETRY PASS for DATA_WIDTH=$w"; exit 1; }
+          done
+          echo "all four widths passed"
 
   powershell-selftest:
     name: shared-script selftest
