@@ -11,22 +11,26 @@ class axi_base_sequence #(`AXI_VIP_PARAMS) extends uvm_sequence #(axi_seq_item #
   virtual axi_if #(`AXI_VIP_ARGS) vif;
   int timeout_cycles=30000;
   protected int next_tid;
-  // Typed handle to the environment's virtual sequencer. Supplies the config
-  // without reaching into uvm_test_top, and lets a virtual sequence reach the
-  // physical sequencers. Declared here because `uvm_declare_p_sequencer` must
-  // precede the class body end; null when started on a bare sequencer.
-  `uvm_declare_p_sequencer(axi_virtual_sequencer #(`AXI_VIP_ARGS))
+  // NO `uvm_declare_p_sequencer HERE. This is a PHYSICAL sequence base: every
+  // subclass is started on axi_sequencer (env.master_agent.sequencer) by
+  // axi_base_test::run_named and by axi_error_test. `uvm_declare_p_sequencer(X)`
+  // compiles to an unconditional cast of m_sequencer to X followed by
+  // `uvm_fatal("DCLPSQ") on failure (uvm_sequence_defines.svh), and it runs
+  // from start() -> set_item_context() -> set_sequencer() BEFORE pre_start().
+  // Declaring axi_virtual_sequencer here therefore killed every one of the 26
+  // run_named call sites at runtime: axi_sequencer and axi_virtual_sequencer
+  // are unrelated siblings, both extending uvm_sequencer, so the cast cannot
+  // succeed and no configuration lookup can rescue it.
+  //
+  // The config arrives through the uvm_config_db path below instead, which
+  // axi_base_test sets on the physical sequencer. A sequence that genuinely
+  // needs the virtual sequencer (axi_virtual_smoke_seq) declares it itself.
   `uvm_object_param_utils(axi_base_sequence #(`AXI_VIP_ARGS))
   function new(string name="axi_base_sequence"); super.new(name); endfunction
   task pre_start();
     super.pre_start();
-    // Preferred source: the virtual sequencer, which was handed the env config
-    // when the environment published it.
-    if(cfg==null && p_sequencer!=null) cfg=p_sequencer.cfg;
-    // Fallback: a bare/legacy sequencer still resolves the config by path, so
-    // every sequence written before the virtual sequencer existed keeps working.
     if(cfg==null && !uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg))
-      `uvm_fatal("AXI_CFG","Sequence requires env_cfg; start it on the environment virtual sequencer or set env_cfg on its sequencer")
+      `uvm_fatal("AXI_CFG","Sequence requires env_cfg; start it on the environment's physical sequencer or set cfg on the sequence")
     if(cfg==null) `uvm_fatal("AXI_CFG","Sequence has no configuration")
     vif=cfg.master_cfg.vif;
     set_response_queue_depth(-1); // library batches are bounded and drained

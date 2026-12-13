@@ -1,4 +1,4 @@
-# Behavioural self-test for scripts/axi_common.ps1 and scripts/axi_matrix.ps1.
+﻿# Behavioural self-test for scripts/axi_common.ps1 and scripts/axi_matrix.ps1.
 #
 # No Questa, UVM or simulator is required: this exercises tool discovery,
 # artifact checks, coverage-log validation and the regression matrix lists.
@@ -183,13 +183,18 @@ Remove-Item -LiteralPath $tmp -Force
 
 # --- Assert-AssertionCoverage -------------------------------------------------
 # This gate exists because a covergroup-only floor cannot tell "no assertion
-# fired" from "no assertion existed". Each branch below is a failure mode that
-# would otherwise pass silently.
+# fired" from "no assertion existed".
 #
-# Note the shape of every Set-Content call: the text is built into a variable
-# first. `-Value @(...) -join "`r`n"` would make PowerShell treat -join as a
-# parameter name rather than the operator, which is why this file has always
-# used an intermediate variable.
+# THE FIXTURES BELOW ARE THE REAL vcover LAYOUT, copied from the committed
+# phase5_closure_evidence.zip: the property name and its metadata on one line,
+# the hit count and status on the NEXT line, and the source line in "(303)".
+# An earlier revision of this test used a single-line fixture that vcover never
+# emits; the function passed its own test and would have failed every real
+# campaign. Fixtures must stay byte-faithful to real tool output.
+#
+# Note also the shape of every Set-Content call: the text is built into a
+# variable first. `-Value @(...) -join "`r`n"` would make PowerShell treat -join
+# as a parameter name rather than the operator.
 $assertTmp = Join-Path ([System.IO.Path]::GetTempPath()) ('axia_' + [guid]::NewGuid().ToString('N') + '.txt')
 $reportTmp = Join-Path ([System.IO.Path]::GetTempPath()) ('axir_' + [guid]::NewGuid().ToString('N') + '.txt')
 
@@ -199,17 +204,25 @@ $markerText = @(
 ) -join "`r`n"
 Set-Content -LiteralPath $assertTmp -Value $markerText
 
-# A report carrying all six cover properties, each with a non-zero hit count.
+# Byte-faithful sample of a real report's DIRECTIVE COVERAGE section.
 $goodReport = @(
-    '  c_aw            2'
-    '  c_b             1'
-    '  c_ar            2'
-    '  c_last_w_stall  1'
-    '  c_last_r_stall  1'
-    '  c_full_duplex   3'
+    'DIRECTIVE COVERAGE:'
+    '--------------------------------------------------------------------------------------------'
+    '/top/tb/checker_i/c_aw                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(303)'
+    '                                                                              1428 Covered'
+    '/top/tb/checker_i/c_b                    axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(305)'
+    '                                                                              1409 Covered'
+    '/top/tb/checker_i/c_ar                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(306)'
+    '                                                                              1701 Covered'
+    '/top/tb/checker_i/c_last_w_stall         axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(304)'
+    '                                                                               525 Covered'
+    '/top/tb/checker_i/c_last_r_stall         axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(307)'
+    '                                                                               677 Covered'
+    '/top/tb/checker_i/c_full_duplex          axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(308)'
+    '                                                                             12414 Covered'
 ) -join "`r`n"
-Set-Content -LiteralPath $reportTmp -Value $goodReport
 $allBins = @('c_aw','c_b','c_ar','c_last_w_stall','c_last_r_stall','c_full_duplex')
+Set-Content -LiteralPath $reportTmp -Value $goodReport
 Check 'assertion coverage all bins hit' (
     (Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins $allBins) -eq 0)
 
@@ -221,46 +234,66 @@ Check 'assertion coverage missing marker throws' $threw
 
 # A cover property absent from the report was never created.
 Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=0'
-Set-Content -LiteralPath $reportTmp -Value '  c_aw  2'
 $threw = $false
 try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw','c_never_compiled') | Out-Null } catch { $threw = $true }
 Check 'assertion coverage uncreated bin throws' $threw
 
 # Created but never hit is a stimulus gap, not a pass.
-$unhitReport = @('  c_aw  0','  c_b  4') -join "`r`n"
+$unhitReport = @(
+    '/top/tb/checker_i/c_aw                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(303)'
+    '                                                                                 0 Uncovered'
+) -join "`r`n"
 Set-Content -LiteralPath $reportTmp -Value $unhitReport
 $threw = $false
 try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
 Check 'assertion coverage unhit bin throws' $threw
 
-# ... unless the caller explicitly accepts it.
+# The source line "(303)" must never be summed as 303 hits. The test has to be
+# able to FAIL, so it uses a bin that is genuinely unhit: if the parser summed
+# the source line it would read 303 hits and pass, and this Check would fail.
+$sourceLineReport = @(
+    '/top/tb/checker_i/c_full_duplex          axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(308)'
+    '                                                                                 0 ZERO'
+) -join "`r`n"
+Set-Content -LiteralPath $reportTmp -Value $sourceLineReport
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_full_duplex') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage ignores the source line number' $threw
+
+# ... unless the caller explicitly accepts it. Re-stated against the unhit
+# report itself, so the check proves -AllowUnhit works rather than proving the
+# previous fixture happened not to contain the bin.
+Set-Content -LiteralPath $reportTmp -Value $unhitReport
 $threw = $false
 try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') -AllowUnhit | Out-Null } catch { $threw = $true }
 Check 'assertion coverage AllowUnhit tolerates an unhit bin' (-not $threw)
+# ... but a bin that was never created still throws even under -AllowUnhit.
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_never_compiled') -AllowUnhit | Out-Null } catch { $threw = $true }
+Check 'assertion coverage AllowUnhit still rejects a missing bin' $threw
 
 # The diagnostic count is returned, so a caller can assert it is zero.
+$countReport = @(
+    '/top/tb/checker_i/c_aw                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(303)'
+    '                                                                               1428 Covered'
+) -join "`r`n"
 Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=7'
-Set-Content -LiteralPath $reportTmp -Value '  c_aw  3'
+Set-Content -LiteralPath $reportTmp -Value $countReport
 Check 'assertion coverage returns diagnostic count' (
     (Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw')) -eq 7)
 
-# The row-index trap: Questa's "Attempts/Successes/Failures/Incomplete" layout
-# numbers its rows, so a leading index digit must not be counted as activity or
-# an unhit property reads as attempted. This is the false pass the gate exists
-# to prevent, so it is pinned here.
-$indexedUnhit = ' 1  c_aw    0    0    0    0'
-Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=0'
-Set-Content -LiteralPath $reportTmp -Value $indexedUnhit
+# A row printed twice (per-instance table then per-type table) must not double
+# count, and must still pass.
+$dupeReport = @(
+    '/top/tb/checker_i/c_aw                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(303)'
+    '                                                                               1428 Covered'
+    '/top/tb/checker_i/c_aw                   axi_protocol_checker Verilog  SVA  environment/axi_protocol_checker.sv(303)'
+    '                                                                               1428 Covered'
+) -join "`r`n"
+Set-Content -LiteralPath $reportTmp -Value $dupeReport
 $threw = $false
 try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
-Check 'assertion coverage ignores a leading row index' $threw
-
-# ... and the same layout with real attempts must pass.
-$indexedHit = ' 1  c_aw   12   12    0    0'
-Set-Content -LiteralPath $reportTmp -Value $indexedHit
-$threw = $false
-try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
-Check 'assertion coverage accepts an indexed attempted row' (-not $threw)
+Check 'assertion coverage tolerates a repeated row' (-not $threw)
 
 # Missing artefacts must throw rather than silently pass.
 $threw = $false
@@ -292,6 +325,69 @@ Check 'resolve nested relative path' (
     (Resolve-AxiPath -Path 'sub\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\sub\_pkg_check')
 Check 'resolve normalises dot segments' (
     (Resolve-AxiPath -Path '.\a\..\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check')
+
+# --- source guards for defects no static compile can see ---------------------
+# These scan the SystemVerilog directly. Every check below pins a bug that
+# compiled cleanly and would only have failed at simulation time, on the
+# simulator host, after the campaign was launched. pyslang cannot catch them:
+# the offending construct is legal SystemVerilog, it just fatals at runtime.
+$proj = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+function Get-ProjText([string]$rel) {
+    $p = Join-Path $proj $rel
+    if (!(Test-Path -LiteralPath $p)) { return '' }
+    return (Get-Content -LiteralPath $p -Raw)
+}
+
+# `uvm_declare_p_sequencer(X) is an unconditional cast plus `uvm_fatal("DCLPSQ")
+# on failure, executed from start() before pre_start(). axi_base_sequence is the
+# PHYSICAL sequence base and is started on axi_sequencer; axi_sequencer and
+# axi_virtual_sequencer are unrelated siblings, so declaring the virtual
+# sequencer there killed all 26 run_named call sites at runtime.
+$baseSeq = Get-ProjText 'sequences/axi_base_sequence.sv'
+# Scan CODE ONLY. The explanatory comment above legitimately names
+# `uvm_declare_p_sequencer, so matching the whole file would fail on prose.
+$baseSeqCode = (($baseSeq -split "`n") |
+    Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+Check 'physical sequence base declares no p_sequencer cast' (
+    $baseSeqCode -notmatch 'uvm_declare_p_sequencer')
+Check 'physical sequence base resolves cfg from env_cfg' (
+    $baseSeqCode -match 'uvm_config_db#\(cfg_t\)::get\(get_sequencer\(\)')
+# The virtual sequence legitimately declares it, and must keep doing so.
+$vseq = Get-ProjText 'sequences/axi_concurrent_sequence.sv'
+Check 'virtual sequence keeps its p_sequencer declaration' (
+    $vseq -match 'uvm_declare_p_sequencer\(vsqr_t\)')
+# Slave policy sequences run on the slave sequencer, so their declaration is
+# also legitimate; assert the pairing rather than the presence.
+$slvSeq = Get-ProjText 'slave/axi_slave_sequencer.sv'
+Check 'slave sequences declare the slave sequencer' (
+    ($slvSeq -match 'uvm_declare_p_sequencer\(sqr_t\)') -and
+    ($slvSeq -match 'typedef axi_slave_sequencer #\(`AXI_VIP_ARGS\) sqr_t'))
+
+# vlog has no -assert option; Questa rejects it as vlog-1902 and every compile
+# in the campaign fails. Assertion and directive coverage come from vsim's
+# -coverage alone, which is how the committed evidence was produced.
+$runQ = Get-ProjText 'scripts/run_questa.ps1'
+# Code only, for the same reason: the comments here quote the forbidden flags.
+$runQCode = (($runQ -split "`n") |
+    Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+$vlogLine = ([regex]::Matches($runQCode, '(?m)^\s*\$common\s*=.*$') | ForEach-Object { $_.Value }) -join "`n"
+Check 'vlog arguments carry no -assert' ($vlogLine -notmatch "'-assert'")
+Check 'vsim collects assertion coverage without -assert' (
+    ($runQCode -match "'-coverage','-cvgperinstance'") -and
+    ($runQCode -notmatch "'-assert'\s*,\s*'debug'"))
+
+# The analysis implementation ports call m_imp.write_<sfx>() through a handle
+# statically typed to the base class, so a non-virtual write_* is bound
+# statically: a factory-substituted subclass would never run, its counters would
+# stay zero, and axi_factory_test would fail with no hint as to why.
+$sbCode = ((Get-ProjText 'environment/axi_scoreboard.sv' -split "`n") |
+    Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+$writeHooks = [regex]::Matches($sbCode, '(?m)^\s*(?:virtual\s+)?function void (write_axi_\w+)') |
+    ForEach-Object { $_.Groups[1].Value }
+Check 'scoreboard declares its analysis hooks' ($writeHooks.Count -ge 7)
+$nonVirtual = @([regex]::Matches($sbCode, '(?m)^\s{2}function void write_axi_(\w+)') |
+    ForEach-Object { $_.Groups[1].Value })
+Check 'scoreboard analysis hooks are virtual' ($nonVirtual.Count -eq 0)
 
 Write-Host ''
 if ($fail) { Write-Host "SMOKE FAIL: $fail check(s) failed"; exit 1 }

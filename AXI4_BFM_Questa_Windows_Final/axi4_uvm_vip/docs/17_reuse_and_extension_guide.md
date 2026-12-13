@@ -51,9 +51,13 @@ my_vseq v = my_vseq::type_id::create("v");
 v.start(env.virtual_sequencer);
 ```
 
-### What this replaced
+### What a *physical* sequence does — and why it must not declare a virtual `p_sequencer`
 
-Sequences previously resolved their config with `uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg)`. That still works and is still the fallback in [`axi_base_sequence.sv`](../sequences/axi_base_sequence.sv) `pre_start()`, so any sequence started on a bare sequencer keeps running unchanged. The virtual sequencer is preferred because it supplies the config directly and gives a virtual sequence somewhere to stand.
+[`axi_base_sequence.sv`](../sequences/axi_base_sequence.sv) resolves its config with `uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg)` and **deliberately does not** call `` `uvm_declare_p_sequencer ``. Every physical sequence is started on `env.master_agent.sequencer`, an `axi_sequencer`.
+
+This is not a style choice. `` `uvm_declare_p_sequencer(X) `` expands to an unconditional `$cast(p_sequencer, m_sequencer)` followed by `` `uvm_fatal("DCLPSQ") `` when the cast fails, and it runs from `start()` → `set_item_context()` → `set_sequencer()` *before* `pre_start()`, so no configuration lookup can rescue it. `axi_sequencer` and `axi_virtual_sequencer` are unrelated siblings — both extend `uvm_sequencer`, with different specialisations — so the cast can never succeed. An earlier revision of this guide recommended declaring `axi_virtual_sequencer` on the physical base class; doing so kills every physical sequence at runtime.
+
+Declare `` `uvm_declare_p_sequencer `` only on a sequence that is actually started on that sequencer type: `axi_virtual_sequencer` for virtual sequences (as in section 1) and `axi_slave_sequencer` for slave policy sequences (as in section 5).
 
 ---
 
@@ -162,13 +166,21 @@ The interface header states the variant, and elaboration enforces it: `AWLOCK`/`
 
 ## 6 · Verifying a change
 
-```powershell
+```bash
 # static: compiles all 7 profiles + docs-vs-evidence + script self-test
-.\scripts\verify_static.sh            # bash, or run the three steps individually
+./scripts/verify_static.sh
+```
 
+```powershell
 # the two reuse tests on the baseline profile
 .\run_questa.cmd -Test axi_virtual_sequence_test
 .\run_questa.cmd -Test axi_factory_test
 ```
 
 The regression now also gates assertion coverage: `regress_questa.ps1` calls `Assert-AssertionCoverage`, which requires the checker's `AXI_PROTOCOL_DIAGNOSTICS` marker plus all six `cover property` bins in [`axi_protocol_checker.sv`](../environment/axi_protocol_checker.sv). A green campaign therefore means the checker existed, ran and reached every channel handshake, not merely that the covergroup percentage cleared its floor.
+
+### How that coverage is collected
+
+No special switch is needed, and that is worth stating plainly because guessing one is how this flow broke once. **`vlog` takes no assertion switch** — passing `-assert` to it is rejected as `vlog-1902` — and `vsim` is given only `-coverage -cvgperinstance`. That is sufficient: the six cover properties appear in the report's `DIRECTIVE COVERAGE:` section as a two-line row (the property name and its source location, then its hit count and status), which is exactly what the committed evidence contains.
+
+The committed `phase5_closure_evidence.zip` confirms this end to end: all 24 positive and all-seed merged reports already contain all six bins with non-zero hits, so the gate passes the campaign that shipped rather than demanding something the flow never produced.

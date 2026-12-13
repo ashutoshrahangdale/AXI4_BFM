@@ -12,6 +12,12 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
   typedef item_t item_q_t[$];
   typedef struct {item_t aw; item_t intent; item_t joined; bit ambiguous; logic [1:0] predicted;} wr_t;
   localparam int LANES=DATA_WIDTH/8;
+  // The analysis implementation ports below hold a STATICALLY TYPED handle
+  // (UVM_IMP_COMMON declares `local IMP m_imp`), and call m_imp.write_<sfx>().
+  // These checks are therefore dispatched statically unless the method is
+  // virtual: a subclass installed with a factory override would never be
+  // reached, and its state would stay zero while the bench looked healthy.
+  // axi_factory_test is the caller that proves this -- keep them virtual.
   uvm_analysis_imp_axi_wr_req #(item_t,axi_scoreboard #(`AXI_VIP_ARGS)) wr_req_imp;
   uvm_analysis_imp_axi_wr_data #(item_t,axi_scoreboard #(`AXI_VIP_ARGS)) wr_data_imp;
   uvm_analysis_imp_axi_rd_req #(item_t,axi_scoreboard #(`AXI_VIP_ARGS)) rd_req_imp;
@@ -49,7 +55,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
   function void intent_error(string msg);
     intent_errors++; `uvm_error("AXI_SB_INTENT",msg)
   endfunction
-  function void write_axi_intent(item_t t);
+  virtual function void write_axi_intent(item_t t);
     if(t.is_write) aw_intent.push_back(t); else ar_intent.push_back(t);
   endfunction
   function item_t compare_address(item_t t);
@@ -69,7 +75,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
       for(int j=0;j<LANES;j++) if(model.contains(wr,base+wide_t'(j))) rd.strb[i][j]=0;
     end
   endfunction
-  function void write_axi_wr_req(item_t t);
+  virtual function void write_axi_wr_req(item_t t);
     wr_t w;
     span_t s;
     wr_seen++;
@@ -84,7 +90,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
     end
     writes[t.ticket]=w; pending_writes[t.id].push_back(t.ticket);
   endfunction
-  function void write_axi_wr_data(item_t t);
+  virtual function void write_axi_wr_data(item_t t);
     item_t e;
     if(!writes.exists(t.ticket)) begin track_error("Joined W burst without matching AW"); return; end
     if(t.wlast_error || t.data.size()!=t.beats()) begin track_error("Malformed W length/LAST"); return; end
@@ -99,7 +105,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
     end
     if(cfg.ram_profile) writes[t.ticket].predicted=model.execute_write(t);
   endfunction
-  function void write_axi_rd_req(item_t t);
+  virtual function void write_axi_rd_req(item_t t);
     item_t e;
     span_t s;
     cell_t c;
@@ -120,7 +126,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
     if(!cfg.ram_profile) foreach(writes[k]) mask_overlap(e,model.footprint(writes[k].aw));
     pending_reads[t.id].push_back(e); rd_live++;
   endfunction
-  function void write_axi_wr(item_t t);
+  virtual function void write_axi_wr(item_t t);
     ticket_t tag;
     wr_t w;
     if(t.unexpected_resp || !pending_writes.exists(t.id) || pending_writes[t.id].size()==0) begin
@@ -139,7 +145,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
       model.write_bytes(t,!w.ambiguous && ((!t.lock && t.resp[0]===AXI_OKAY) || t.resp[0]===AXI_EXOKAY));
     end
   endfunction
-  function void write_axi_rd(item_t t);
+  virtual function void write_axi_rd(item_t t);
     item_t e;
     span_t s;
     wide_t base;
@@ -169,7 +175,7 @@ class axi_scoreboard #(`AXI_VIP_PARAMS) extends uvm_scoreboard;
       end
     end
   endfunction
-  function void write_axi_reset(bit asserted);
+  virtual function void write_axi_reset(bit asserted);
     if(!asserted) return;
     wr_aborted+=writes.num(); rd_aborted+=rd_live; rd_live=0;
     if(!cfg.ram_profile && !cfg.clear_reference_on_reset)
