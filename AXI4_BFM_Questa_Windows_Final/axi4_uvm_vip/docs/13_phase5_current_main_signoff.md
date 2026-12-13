@@ -51,7 +51,7 @@ Every negative test's expected checker error is caught by the UVM report catcher
 
 ## Coverage result
 
-| Profile | DATA_WIDTH | Positive total covergroup | Positive bin coverage | Combined total covergroup | Combined bin coverage |
+| Profile | DATA_WIDTH | Positive total covergroup (TYPE roll-up) | Positive covergroup bins hit | Combined total covergroup (TYPE roll-up) | Combined covergroup bins hit |
 |---|---|---:|---:|---:|---:|
 | ADDR=40, ID=4, USER=4 | 32/64/128/256 | 90.00% | 93.85–94.48% | 100.00% | 100.00% |
 | ADDR=32, ID=1, USER=4 | 32/64/128/256 | 88.18% | 92.94–93.67% | 98.18% | 99.24–99.32% |
@@ -72,7 +72,7 @@ The aggregate TYPE-level roll-up continues to show raw parameter-inapplicable bi
 - ID_WIDTH=1: one `four_plus_ids` bin and two direction cross bins cannot be exercised with a one-bit ID.
 - USER_WIDTH=0: the nonzero bins for address USER, write USER, and response USER are not applicable.
 
-The weighted covergroup-instance summaries exclude those bins and report 100% for applicable instances. This is why combined top-level covergroup coverage is 98.18% for ID_WIDTH=1 and 98.54% for USER_WIDTH=0, rather than 100%; corresponding combined bin coverage is 99.24–99.32% and 99.26–99.33%, respectively. The report should not be simplified to a claim that every raw TYPE-level bin was hit.
+The weighted covergroup-instance summaries exclude those bins and report 100% for applicable instances. This is why combined top-level covergroup coverage is 98.18% for ID_WIDTH=1 and 98.54% for USER_WIDTH=0, rather than 100%; corresponding combined bin coverage is 99.24–99.32% and 99.26–99.33%, respectively. The report should not be simplified to a claim that every raw TYPE-level bin was hit. These are two different measures, not two estimates of one: the total-covergroup figure is the TYPE roll-up that still counts the inapplicable bins, and the bin figure is the summed per-type `covered/total bins:` ratio. The regression floors (85/45/95) are applied to the total-covergroup figure only.
 
 Positive-only reports show 100.00% assertion coverage. Negative-only and combined reports show 42.10% assertion coverage because expected negative tests intentionally trigger checker/assertion failures. The combined value is not an all-pass assertion score.
 
