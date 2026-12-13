@@ -172,6 +172,96 @@ function Assert-CoveragePercent {
     return $percent
 }
 
+function Assert-AssertionCoverage {
+    <#
+    .SYNOPSIS
+        Require proof that the protocol checker was compiled, reached, and hit
+        each channel's handshake path.
+
+    .DESCRIPTION
+        `vcover report` is already invoked with -assert (run_questa.ps1), so a
+        UCDB can carry assertion data. But Assert-CoveragePercent reads only
+        "TOTAL COVERGROUP COVERAGE", so until this function existed a regression
+        could be green while the checker was never elaborated into coverage at
+        all: a typo that makes an assertion vacuous -- an always-true disable
+        iff, a payload that is constant -- is invisible to a covergroup-only gate.
+
+        Three things are checked:
+
+          1. THE DIAGNOSTIC MARKER. The checker prints
+             "AXI_PROTOCOL_DIAGNOSTICS=<n>" from a final block. No marker means
+             the module was never instantiated or elaborated, which no percentage
+             can detect. (The regression also requires =0 per run before merging;
+             this is defence in depth because the transcript path and the report
+             path can disagree.)
+
+          2. THE COVER BIN WAS CREATED. A named row must exist in the report. A
+             bin that does not exist was never reachable -- a different defect
+             from a bin that exists and is unhit.
+
+          3. THE COVER BIN WAS HIT. Hits are taken as the SUM of the trailing
+             integer columns on the row.
+
+        WHY THE SUM, AND NOT THE LAST COLUMN. Questa prints assertion sections in
+        more than one layout: "Hits / Attempts" and
+        "# ... Attempts / Successes / Failures / Incomplete". In the second,
+        Failures is the last column and a never-hit property prints 0 there, so
+        reading the last number would call an unhit bin hit -- a false pass in
+        the exact gate meant to prevent false passes. Summing cannot do that: an
+        unhit property sums to 0 in both layouts, and any attempted/evaluated
+        property sums to a positive number.
+
+    .PARAMETER TranscriptPath
+        Simulation transcript that should contain the diagnostic marker.
+    .PARAMETER ReportPath
+        vcover report whose assertion section must show the cover bins.
+    .PARAMETER RequiredCoverBins
+        cover property names that must exist and be attempted.
+    .PARAMETER AllowUnhit
+        Permit created-but-unattempted cover bins. Off by default.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$TranscriptPath,
+        [Parameter(Mandatory = $true)][string]$ReportPath,
+        [string[]]$RequiredCoverBins = @(),
+        [switch]$AllowUnhit
+    )
+    Require-File -Path $TranscriptPath -Context 'assertion-coverage transcript'
+    Require-File -Path $ReportPath -Context 'assertion-coverage report'
+
+    $transcript = Get-Content -LiteralPath $TranscriptPath -Raw
+
+    if ($transcript -notmatch 'AXI_PROTOCOL_DIAGNOSTICS=(\d+)') {
+        throw "Protocol checker never ran: no AXI_PROTOCOL_DIAGNOSTICS marker in $TranscriptPath"
+    }
+    $violations = [int]$Matches[1]
+
+    $report = Get-Content -LiteralPath $ReportPath -Raw
+    $unhit = New-Object System.Collections.Generic.List[string]
+    foreach ($bin in $RequiredCoverBins) {
+        $row = [regex]::Match($report, '(?m)^\s*\S*\s*' + [regex]::Escape($bin) + '\b[^\r\n]*')
+        if (-not $row.Success) {
+            throw "Cover property never created: '$bin' absent from $ReportPath (compiled without -assert cover, or the property was optimised away)"
+        }
+        # Sum every integer in the columns AFTER the property name. Two traps:
+        #   * a single column cannot distinguish Hits from Failures across
+        #     Questa layouts, so sum instead;
+        #   * a leading row index ("1  c_aw  0 0 0 0") is a digit too, so the
+        #     index column must be excluded or an unhit bin looks attempted.
+        # Everything after the name is data by construction.
+        $nameAt = $row.Value.IndexOf($bin)
+        $tail = $row.Value.Substring($nameAt + $bin.Length)
+        $numbers = [regex]::Matches($tail, '\b(\d+)\b')
+        $attempts = 0
+        foreach ($n in $numbers) { $attempts += [int]$n.Groups[1].Value }
+        if ($attempts -eq 0 -and -not $AllowUnhit) { $unhit.Add($bin) }
+    }
+    if ($unhit.Count -gt 0) {
+        throw ("Cover properties never attempted: {0} in {1}" -f ($unhit -join ', '), $ReportPath)
+    }
+    return $violations
+}
+
 function Assert-CleanCoverageLog {
     <#
     .SYNOPSIS

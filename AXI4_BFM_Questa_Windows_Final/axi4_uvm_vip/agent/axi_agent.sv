@@ -10,10 +10,12 @@ class axi_agent #(`AXI_VIP_PARAMS) extends uvm_agent;
   typedef axi_sequencer #(`AXI_VIP_ARGS) sequencer_t;
   typedef axi_master_driver #(`AXI_VIP_ARGS) master_driver_t;
   typedef axi_slave_driver #(`AXI_VIP_ARGS) slave_driver_t;
+  typedef axi_slave_sequencer #(`AXI_VIP_ARGS) slave_sequencer_t;
 
   config_t cfg;
   monitor_t monitor;
-  sequencer_t sequencer;
+  sequencer_t sequencer;              // master-side traffic sequencer
+  slave_sequencer_t slave_sequencer;  // slave-side response-policy sequencer
   master_driver_t master_driver;
   slave_driver_t slave_driver;
 
@@ -57,8 +59,13 @@ class axi_agent #(`AXI_VIP_PARAMS) extends uvm_agent;
         master_driver = master_driver_t::type_id::create("master_driver", this);
         master_driver.cfg = cfg;
       end else begin
+        // The reactive slave gets a response-policy sequencer as well. It is
+        // optional: the driver falls back to configuration-derived behaviour
+        // whenever nothing has been pushed onto it.
+        slave_sequencer = slave_sequencer_t::type_id::create("slave_sequencer", this);
         slave_driver = slave_driver_t::type_id::create("slave_driver", this);
         slave_driver.cfg = cfg;
+        slave_driver.slave_sequencer = slave_sequencer;
       end
     end
   endfunction

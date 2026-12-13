@@ -21,6 +21,7 @@ package axi_vip_pkg;
   `include "axi_slave_memory_model.sv"
   `include "axi_agent_config.sv"
   `include "axi_sequencer.sv"
+  `include "axi_slave_sequencer.sv"   // before axi_slave_driver: it references the type
   `include "axi_driver.sv"
   `include "axi_master_driver.sv"
   `include "axi_slave_driver.sv"
@@ -30,6 +31,8 @@ package axi_vip_pkg;
   `include "axi_reference_model.sv"
   `include "axi_scoreboard.sv"
   `include "axi_coverage.sv"
+  `include "axi_factory_demo.sv"
+  `include "axi_virtual_sequencer.sv"
   `include "axi_env.sv"
   `include "axi_base_sequence.sv"
   `include "axi_write_sequence.sv"

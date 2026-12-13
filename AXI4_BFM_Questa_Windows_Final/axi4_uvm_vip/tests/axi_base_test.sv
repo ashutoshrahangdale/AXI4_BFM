@@ -5,6 +5,10 @@ class axi_base_test extends uvm_test;
   bench_vif_t vif;
   topology_e topology;
   protected longint unsigned compared;
+  // Manifest of every sequence this test actually ran. Printed in report_phase
+  // so a transcript states what "PASS" covered, rather than leaving a reader to
+  // reconstruct it from interleaved AXI_TEST_SEQ lines.
+  string seq_manifest[$];
   function new(string name,uvm_component parent); super.new(name,parent); endfunction
   virtual function void configure(); endfunction
   function void build_phase(uvm_phase phase);
@@ -28,6 +32,10 @@ class axi_base_test extends uvm_test;
     uvm_root::get().set_timeout(15ms,0);
     uvm_config_db#(bench_cfg_t)::set(this,"env","cfg",cfg);
     uvm_config_db#(bench_cfg_t)::set(this,"env.master_agent.sequencer","env_cfg",cfg);
+    // Legacy path kept for sequences started directly on a bare sequencer. The
+    // supported route is the environment's virtual sequencer, which carries the
+    // config itself (see axi_env::build_phase).
+    uvm_config_db#(bench_cfg_t)::set(this,"env.virtual_sequencer","env_cfg",cfg);
     env=bench_env_t::type_id::create("env",this);
   endfunction
   function void end_of_elaboration_phase(uvm_phase phase);
@@ -58,6 +66,7 @@ class axi_base_test extends uvm_test;
     if(seq_obj==null) `uvm_fatal("AXI_TEST_SEQ",{"Unknown sequence: ",name})
     seq_obj.cfg=cfg;
     `uvm_info("AXI_TEST_SEQ",{"Starting ",name},UVM_LOW)
+    seq_manifest.push_back(name);
     seq_obj.start(env.master_agent.sequencer);
     repeat(2) @(vif.mon_cb);
   endtask
@@ -84,8 +93,15 @@ class axi_base_test extends uvm_test;
       `uvm_error("AXI_TEST_DATA","No known read bytes were compared")
   endfunction
   function void report_phase(uvm_phase phase);
+    string joined;
     super.report_phase(phase);
     `uvm_info("AXI_TEST_REPORT",$sformatf("Compared bytes=%0d",compared),UVM_LOW)
+    // Single-line manifest: easy to grep, and it makes the sequence set part of
+    // the permanent transcript.
+    joined = "";
+    foreach (seq_manifest[i]) joined = {joined, (i==0) ? "" : ",", seq_manifest[i]};
+    `uvm_info("AXI_SEQUENCE_MANIFEST",
+              $sformatf("count=%0d sequences=%s", seq_manifest.size(), joined), UVM_LOW)
   endfunction
   function void final_phase(uvm_phase phase);
     uvm_report_server rs;

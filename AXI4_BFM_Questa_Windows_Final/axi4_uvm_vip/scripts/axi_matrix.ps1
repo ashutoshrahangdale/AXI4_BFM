@@ -45,6 +45,20 @@ $AxiCoverageFloors = @{
     'all_merged'      = 95
 }
 
+# Cover properties that must EXIST and be HIT in the merged positive report.
+# These are the six `cover property` directives in axi_protocol_checker.sv:303-308,
+# one per channel plus the two stalled-LAST cases and full duplex. Requiring them
+# turns "the checker was compiled" into "every channel handshake occurred and was
+# observed", which a covergroup percentage cannot express.
+$AxiRequiredCoverBins = @(
+    'c_aw'
+    'c_b'
+    'c_ar'
+    'c_last_w_stall'
+    'c_last_r_stall'
+    'c_full_duplex'
+)
+
 # Report stems in the order the runner writes them. Hashtable keys are
 # unordered, so iterate this list whenever order matters.
 $AxiCoverageReportStems = @('positive_merged', 'negative_merged', 'all_merged')
@@ -106,10 +120,14 @@ function Get-AxiProfileName {
 # Positive loopback tests, run once per width at the first seed.
 #
 # Together with $AxiPositiveAllSeedTests and $AxiNegativeCases this yields the
-# published profile arithmetic: 6 single-seed + 2 tests x 3 seeds + 25 negative
-# = 37 runs per profile, 12 profiles = 444 transcripts. The Phase 5 auditor and
-# evidence collector derive their expected totals from these counts instead of
+# profile arithmetic: 8 single-seed + 2 tests x 3 seeds + 25 negative = 39 runs
+# per profile, 12 profiles = 468 transcripts. Every consumer (the collector, the
+# closure auditor, the regression) derives its totals from these lists instead of
 # repeating literals, so editing a list here moves every total with it.
+#
+# The 444/36/36/72 figures quoted in docs/12-14 and pinned in the committed
+# phase5_closure_evidence.zip describe the pre-reuse-test campaign (6 single-seed
+# tests). They remain accurate for that archive; the current matrix is 468.
 $AxiPositiveSingleSeedTests = @(
     'axi_smoke_test'
     'axi_directed_test'
@@ -117,6 +135,10 @@ $AxiPositiveSingleSeedTests = @(
     'axi_error_test'
     'axi_reset_test'
     'axi_ingress_backpressure_test'
+    # Reuse mechanisms, promoted into the campaign so a regression in the virtual
+    # sequencer or the factory override is a campaign failure, not a latent gap.
+    'axi_virtual_sequence_test'
+    'axi_factory_test'
 )
 
 # Positive loopback tests, run once per seed.

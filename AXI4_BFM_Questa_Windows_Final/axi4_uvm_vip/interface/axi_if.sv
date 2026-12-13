@@ -4,9 +4,22 @@
 
 `include "axi_vip_defs.svh"
 
-// AMBA AXI4 full interface.  USER_WIDTH=0 is supported by using one physical
-// bit internally; tie the corresponding DUT USER inputs/outputs to zero and
-// ignore them.  DATA_WIDTH must be a power of two and at least 8.
+// AMBA AXI4 full interface.
+//
+// VARIANT: AMBA AXI4 full, and nothing else.  The two things a reuser must know
+// before wiring this to a DUT port:
+//
+//   * AWLOCK/ARLOCK are 1 bit.  That is AXI4: bit 0 is the exclusive-access
+//     flag and AXI4 removed the AXI3 AWLOCK[1] "locked transfer" bit.  AXI3
+//     locked transfers, ACE and AXI4-Lite are NOT modelled.  The initial block
+//     below fatals if the widths disagree with that.
+//   * Write data is never interleaved: AXI4 has no WID, and W beats are
+//     consumed in the order the AW descriptors were accepted.  Read data
+//     interleaving across different RIDs IS modelled, because AXI4 keeps it.
+//
+// USER_WIDTH=0 is supported by using one physical bit internally; tie the
+// corresponding DUT USER inputs/outputs to zero and ignore them.
+// DATA_WIDTH must be a power of two and at least 8.
 interface axi_if #(
   `AXI_VIP_PARAMS
 )(
@@ -121,6 +134,14 @@ interface axi_if #(
       $fatal(1,"AXI DATA_WIDTH must be a power of two in [8,1024]");
     if (ADDR_WIDTH < 12 || ADDR_WIDTH > 64 || ID_WIDTH < 1)
       $fatal(1,"AXI requires ADDR_WIDTH in [12,64] and ID_WIDTH >= 1 in this VIP");
+    // Pin the variant.  A 2-bit AWLOCK means the surrounding DUT is AXI3 and
+    // this VIP would silently ignore the locked-transfer bit, so refusing to
+    // elaborate is cheaper than debugging a false pass later.
+    if ($bits(AWLOCK) != 1 || $bits(ARLOCK) != 1)
+      $fatal(1,"AXI4_BFM implements AMBA AXI4: AWLOCK/ARLOCK must be 1 bit (exclusive only). ",
+               "AXI3 locked transfers (AWLOCK[1]), ACE and AXI4-Lite are out of scope.");
+    // No WID exists on this interface by construction (see the channel
+    // declaration below), so write-data interleaving cannot be expressed.
   end
 endinterface
 

@@ -18,6 +18,9 @@ class axi_agent_config #(`AXI_VIP_PARAMS) extends uvm_object;
   bit hold_aw, hold_w, hold_ar, hold_b, hold_r;
   bit bready_after_valid, rready_after_valid;
   bit reorder_enable, r_interleave, use_id_latency;
+  // Bounded lifetime for a slave response-policy descriptor that matches no
+  // queued transaction. Prevents a mis-specified policy from accumulating.
+  int unsigned policy_timeout_cycles = 512;
   int unsigned fixed_b_latency=2, fixed_r_latency=2, min_response_latency=0, max_response_latency=12;
   int unsigned id_latency[id_t];
   addr_t memory_base='0, error_base='0;

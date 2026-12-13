@@ -16,8 +16,13 @@ function Check($name, $cond) {
 }
 
 # --- axi_matrix: counts must match the historical scripts exactly -------------
+# These pin the campaign shape. If you add a test to axi_matrix.ps1, update the
+# expected count here in the same change: the collector and closure auditor
+# derive from the matrix, but this self-test is a hand-checked consistency gate
+# and will fail loudly on a mismatch (which is how the virtual/factory tests
+# were caught after they were added to the matrix).
 Check 'negative case count 25'      ($AxiNegativeCases.Count -eq 25)
-Check 'single-seed tests 6'         ($AxiPositiveSingleSeedTests.Count -eq 6)
+Check 'single-seed tests 8'         ($AxiPositiveSingleSeedTests.Count -eq 8)
 Check 'all-seed tests 2'            ($AxiPositiveAllSeedTests.Count -eq 2)
 Check 'parameter profiles 3'        ($AxiParameterProfiles.Count -eq 3)
 Check 'default widths 4'            ($AxiDefaultWidths.Count -eq 4)
@@ -175,6 +180,97 @@ $threw = $false
 try { Get-CoverageBinCounts -ReportPath ($tmp + '.missing') | Out-Null } catch { $threw = $true }
 Check 'bin counts missing report throws' $threw
 Remove-Item -LiteralPath $tmp -Force
+
+# --- Assert-AssertionCoverage -------------------------------------------------
+# This gate exists because a covergroup-only floor cannot tell "no assertion
+# fired" from "no assertion existed". Each branch below is a failure mode that
+# would otherwise pass silently.
+#
+# Note the shape of every Set-Content call: the text is built into a variable
+# first. `-Value @(...) -join "`r`n"` would make PowerShell treat -join as a
+# parameter name rather than the operator, which is why this file has always
+# used an intermediate variable.
+$assertTmp = Join-Path ([System.IO.Path]::GetTempPath()) ('axia_' + [guid]::NewGuid().ToString('N') + '.txt')
+$reportTmp = Join-Path ([System.IO.Path]::GetTempPath()) ('axir_' + [guid]::NewGuid().ToString('N') + '.txt')
+
+$markerText = @(
+    'AXI_PROTOCOL_DIAGNOSTICS=0 (includes intentional negatives)'
+    'AXI_RESULT PASS'
+) -join "`r`n"
+Set-Content -LiteralPath $assertTmp -Value $markerText
+
+# A report carrying all six cover properties, each with a non-zero hit count.
+$goodReport = @(
+    '  c_aw            2'
+    '  c_b             1'
+    '  c_ar            2'
+    '  c_last_w_stall  1'
+    '  c_last_r_stall  1'
+    '  c_full_duplex   3'
+) -join "`r`n"
+Set-Content -LiteralPath $reportTmp -Value $goodReport
+$allBins = @('c_aw','c_b','c_ar','c_last_w_stall','c_last_r_stall','c_full_duplex')
+Check 'assertion coverage all bins hit' (
+    (Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins $allBins) -eq 0)
+
+# A missing marker means the checker never ran; a percentage cannot detect it.
+Set-Content -LiteralPath $assertTmp -Value 'AXI_RESULT PASS'
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage missing marker throws' $threw
+
+# A cover property absent from the report was never created.
+Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=0'
+Set-Content -LiteralPath $reportTmp -Value '  c_aw  2'
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw','c_never_compiled') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage uncreated bin throws' $threw
+
+# Created but never hit is a stimulus gap, not a pass.
+$unhitReport = @('  c_aw  0','  c_b  4') -join "`r`n"
+Set-Content -LiteralPath $reportTmp -Value $unhitReport
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage unhit bin throws' $threw
+
+# ... unless the caller explicitly accepts it.
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') -AllowUnhit | Out-Null } catch { $threw = $true }
+Check 'assertion coverage AllowUnhit tolerates an unhit bin' (-not $threw)
+
+# The diagnostic count is returned, so a caller can assert it is zero.
+Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=7'
+Set-Content -LiteralPath $reportTmp -Value '  c_aw  3'
+Check 'assertion coverage returns diagnostic count' (
+    (Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw')) -eq 7)
+
+# The row-index trap: Questa's "Attempts/Successes/Failures/Incomplete" layout
+# numbers its rows, so a leading index digit must not be counted as activity or
+# an unhit property reads as attempted. This is the false pass the gate exists
+# to prevent, so it is pinned here.
+$indexedUnhit = ' 1  c_aw    0    0    0    0'
+Set-Content -LiteralPath $assertTmp -Value 'AXI_PROTOCOL_DIAGNOSTICS=0'
+Set-Content -LiteralPath $reportTmp -Value $indexedUnhit
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage ignores a leading row index' $threw
+
+# ... and the same layout with real attempts must pass.
+$indexedHit = ' 1  c_aw   12   12    0    0'
+Set-Content -LiteralPath $reportTmp -Value $indexedHit
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath $assertTmp -ReportPath $reportTmp -RequiredCoverBins @('c_aw') | Out-Null } catch { $threw = $true }
+Check 'assertion coverage accepts an indexed attempted row' (-not $threw)
+
+# Missing artefacts must throw rather than silently pass.
+$threw = $false
+try { Assert-AssertionCoverage -TranscriptPath ($assertTmp + '.none') -ReportPath $reportTmp | Out-Null } catch { $threw = $true }
+Check 'assertion coverage missing transcript throws' $threw
+Remove-Item -LiteralPath $assertTmp,$reportTmp -Force -ErrorAction SilentlyContinue
+
+# --- required cover bins are published by the matrix -------------------------
+Check 'required cover bins 6' ($AxiRequiredCoverBins.Count -eq 6)
+Check 'required cover bins include c_full_duplex' ($AxiRequiredCoverBins -contains 'c_full_duplex')
 
 # --- Resolve-AxiPath ----------------------------------------------------------
 # A relative argument typed at a project prompt must resolve against the project,

@@ -127,6 +127,15 @@ try {
         }
         $coveragePercent = Assert-CoveragePercent -ReportPath $report -Floor $AxiCoverageFloors['positive_merged']
         Write-Host "COVERAGE MERGE PASS $report ($($ucdbs.Count) positive runs, ${coveragePercent}% of covergroup bins)"
+        # Covergroup percentage alone cannot distinguish "no assertion fired"
+        # from "no assertion existed". Require the checker marker and the cover
+        # properties that prove the protocol checker ran and reached each
+        # channel's handshake path.
+        $firstRun = $positiveRuns[0]
+        $positiveTranscript = Join-Path (Join-Path $profileDir ($firstRun.Test+'_s'+$firstRun.Seed)) 'transcript.log'
+        $assertions = Assert-AssertionCoverage -TranscriptPath $positiveTranscript -ReportPath $report `
+            -RequiredCoverBins $AxiRequiredCoverBins
+        Write-Host "ASSERTION COVERAGE PASS $report ($assertions protocol diagnostics, $($AxiRequiredCoverBins.Count) cover bins present)"
 
         if ($IncludeNegative) {
             # Keep intentionally injected checker failures separate from positive
