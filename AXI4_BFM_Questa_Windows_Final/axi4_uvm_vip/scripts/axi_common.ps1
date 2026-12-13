@@ -100,6 +100,48 @@ function Require-File {
     }
 }
 
+function Assert-CoveragePercent {
+    <#
+    .SYNOPSIS
+        Return the total covergroup hit percentage from a vcover report, and
+        fail when it is absent or below the floor.
+    .DESCRIPTION
+        COVERAGE MERGE PASS used to mean only that vcover wrote a UCDB and a
+        text report. The report is always produced even when every bin is
+        unhit, so a regression could merge cleanly at 0% coverage and still
+        report PASS. This reads TOTAL COVERGROUP COVERAGE out of the report and
+        enforces a floor.
+
+        Each report type gets its own floor, taken from the 12 documented
+        closure profiles, because a single number cannot fit all three:
+
+            positive_merged.txt  88.18% - 90.00%   floor 85
+            negative_merged.txt  49.35% - 50.62%   floor 45
+            all_merged.txt       98.18% - 100.00%  floor 95
+
+        The floors sit below every profile that has ever passed and well above
+        a report that lost most of its bins. A flat 95 would have failed the
+        negative merges every run, and a flat 50 would not have noticed a
+        positive merge losing half the design; that is why the caller passes
+        the floor rather than relying on one default.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ReportPath,
+        [Parameter(Mandatory = $true)][double]$Floor
+    )
+    Require-File $ReportPath 'coverage report'
+    $match = Select-String -LiteralPath $ReportPath -Pattern 'TOTAL COVERGROUP COVERAGE:\s*([0-9.]+)%' |
+        Select-Object -First 1
+    if (-not $match) {
+        throw "Coverage report has no TOTAL COVERGROUP COVERAGE line: $ReportPath"
+    }
+    $percent = [double]$match.Matches[0].Groups[1].Value
+    if ($percent -lt $Floor) {
+        throw ("Coverage below floor: {0}% < {1}% in {2}" -f $percent, $Floor, $ReportPath)
+    }
+    return $percent
+}
+
 function Assert-CleanCoverageLog {
     <#
     .SYNOPSIS

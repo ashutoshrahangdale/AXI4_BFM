@@ -862,6 +862,7 @@ Class files included by axi_vip_pkg.sv or axi_test_pkg.sv are not separate filel
 | scripts/questa_run.do | Saves per-run UCDB with unique internal testname, optional waveform logging, run -all and exit. |
 | scripts/wave.do | Organizes ACLK/reset and all five channel payloads in Questa waveform window. |
 | scripts/questa_relabel_ucdb.do | Renames a legacy UCDB test record in Coverage View mode without recompiling or resimulating. |
+| .github/workflows/static-checks.yml | Hosted CI. No Questa and no simulation: runs the seven-profile pyslang compile, the geometry compile check, the Verilator geometry assertions and the script self-test. A green CI run is not a substitute for the Questa regression. |
 
 
 
@@ -1008,7 +1009,8 @@ Paths below are relative to `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/`. The i
 | File | Purpose and interpretation |
 | --- | --- |
 | validation/README.md | Records user-provided Windows Questa transcripts, merge recovery, local checks and optional commands. |
-| validation/axi_geometry_tb.sv | Standalone geometry tests for FIXED/INCR/WRAP addressing, lane masks, 4 KiB, exclusive and overflow cases at 32/64/128/256 bits. |
+| validation/axi_geometry_tb.sv | Standalone geometry tests for FIXED/INCR/WRAP addressing, lane masks, 4 KiB, exclusive and overflow cases at 32/64/128/256 bits. Not in `filelist.f`, so the Questa flow never compiles it; CI runs it with Verilator. |
+| validation/geometry_check.py | Compile-checks `axi_geometry_tb.sv` with pyslang against the current `axi_math.svh`. Resolves the design without elaborating it, so it proves the testbench still compiles, not that its assertions pass. |
 | validation/slang_check.py | Runs pyslang semantic analysis against UVM 1.2 for seven parameter/topology profiles; static analysis, not simulation. |
 | validation/linux_results.txt | Actual Linux Verilator/pyslang validation record. Explicitly says no QuestaSim/VCS result and no UCDB is claimed. |
 
