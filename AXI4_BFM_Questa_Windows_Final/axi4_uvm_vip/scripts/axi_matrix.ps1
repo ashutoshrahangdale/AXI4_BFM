@@ -14,15 +14,25 @@
 $AxiDefaultWidths = @(32, 64, 128, 256)
 $AxiDefaultSeeds = @(11, 37, 101)
 
-# Minimum total-covergroup percentage each merged report must reach, keyed by
-# the report stem under sim/questa/<profile>/.
+# Minimum TOTAL COVERGROUP COVERAGE each merged report must reach, keyed by the
+# report stem under sim/questa/<profile>/.
 #
-#     positive_merged.txt  88.18% - 90.00%
-#     negative_merged.txt  49.35% - 50.62%
-#     all_merged.txt       98.18% - 100.00%
+# That figure is the TYPE-level roll-up, not the summed bin ratio, and the two
+# differ whenever a report carries parameter-inapplicable bins. Observed ranges
+# across the 12 closure specializations:
 #
-# One number cannot serve all three: a flat 95 would fail every negative merge,
-# and a flat 50 would not notice a positive merge losing half of the design.
+#     report                 roll-up (floored)   bins hit
+#     positive_merged.txt    88.18% - 90.00%     92.94% - 94.48%
+#     negative_merged.txt    49.35% - 50.62%     40.83% - 46.59%
+#     all_merged.txt         98.18% - 100.00%    99.24% - 100.00%
+#
+# The floors are set against the roll-up column, so 98.18 must clear 95 even
+# though the corresponding bin ratio is 99.24. Do not re-derive a floor from the
+# bin column: with USER_WIDTH=0 the roll-up is 98.54 while only 450 of 453 bins
+# are hit, and for the negative report the bin ratio is the LOWER of the two.
+#
+# One number cannot serve all three reports: a flat 95 would fail every negative
+# merge, and a flat 50 would not notice a positive merge losing half the design.
 # Each floor sits below every profile that has ever passed and well above a
 # report that lost most of its bins.
 #
@@ -57,15 +67,17 @@ $AxiRequiredCovergroupTypes = @(
     'ingress_queue'
 )
 
-# The combined report is the only one expected to be fully hit: positive runs do
-# not exercise the negative-policy bins, so their unhit count is 25 by design.
-# docs/12 records the combined reports at 99.24-100.00% of bins and explains the
-# remainder as parameter-inapplicable bins: three four-plus-distinct-ID bins when
-# ID_WIDTH=1, and three USER bins when USER_WIDTH=0. The 12 combined reports in
-# the committed Phase 5 archive show 3 unhit in each ID=1 or USER=0
-# specialization and 0 in each baseline specialization, so the cap is 3 per
-# report, not 3 per campaign. A 95% floor alone would tolerate a dozen more, so
-# cap the remainder and name the bins that remain.
+# The combined report is expected to leave nothing unhit except bins the
+# parameters make unreachable: three four-plus-distinct-ID bins when ID_WIDTH=1,
+# and three USER bins when USER_WIDTH=0. The 12 combined reports in the committed
+# Phase 5 archive show exactly 3 unhit in each ID=1 or USER=0 specialization and
+# 0 in each baseline specialization, which is where docs/12's 99.24-100.00% bin
+# range comes from. Hence the cap is 3 per report, not 3 per campaign.
+#
+# This is unrelated to the 25 unhit negative-policy bins that positive-only
+# reports carry by design; those appear in positive_merged.txt, which is held to
+# its floor alone. A 95% floor on the combined report would tolerate a dozen
+# extra unhit bins, so the cap states the remainder exactly.
 $AxiMaxUnhitCombinedBins = 3
 
 function Get-AxiProfileName {

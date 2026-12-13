@@ -115,11 +115,15 @@ The full log ends with `PHASE5_COVERAGE_CLOSURE_REGRESSION_PASS`, 12 individual 
 
 The table distinguishes the Questa top-level covergroup roll-up from the individual weighted covergroup-instance/bin results. Positive-only reports intentionally do not hit the negative-policy bins; combined reports merge positive and checker-negative coverage.
 
-| Parameter profile | DATA_WIDTH values | Positive overall covergroup coverage | Positive covergroup-bin coverage | Combined overall covergroup coverage | Combined covergroup-bin coverage |
+| Parameter profile | DATA_WIDTH values | Positive total covergroup (TYPE roll-up) | Positive covergroup bins hit | Combined total covergroup (TYPE roll-up) | Combined covergroup bins hit |
 |---|---|---:|---:|---:|---:|
 | ADDR=40, ID=4, USER=4 | 32/64/128/256 | 90.00% | 93.85–94.48% | 100.00% | 100.00% |
 | ADDR=32, ID=1, USER=4 | 32/64/128/256 | 88.18% | 92.94–93.67% | 98.18% | 99.24–99.32% |
 | ADDR=32, ID=4, USER=0 | 32/64/128/256 | 88.54% | 93.12–93.81% | 98.54% | 99.26–99.33% |
+
+The two percentage columns per report are different measures, and the smaller one is not a defect. **Total covergroup** is `TOTAL COVERGROUP COVERAGE`, the TYPE-level roll-up that still counts parameter-inapplicable bins. **Covergroup bins hit** is the summed per-type `covered/total bins:` ratio from the same report. Because the roll-up counts bins the parameters make unreachable, it sits below the bin ratio whenever those bins exist — 98.18% against 99.24% for ID_WIDTH=1, and 98.54% against 99.26% for USER_WIDTH=0. Neither number is derived from the other, and a report cannot be reconciled by averaging them.
+
+The regression floors are applied to the **total covergroup** column: that is the one number `vcover report` prints per report, and the one the runner reads without re-interpreting the bin table. The floors are 85% positive, 45% negative and 95% combined, held in `$AxiCoverageFloors` in `scripts/axi_matrix.ps1`; the combined floor of 95 sits below the 98.18% roll-up of the weakest specialization. Separately, the audit caps the combined report at three unhit bins, which is the 99.24% bin column expressed as a count rather than a percentage.
 
 Additional combined-report checks, all across the 12 specializations:
 
