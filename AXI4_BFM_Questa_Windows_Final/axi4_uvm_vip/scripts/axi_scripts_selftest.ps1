@@ -51,7 +51,7 @@ Remove-Item -LiteralPath $tmp -Force
 Set-Content -LiteralPath $tmp -Value 'vcover merge ok'
 Assert-CleanCoverageLog -Path $tmp
 Write-Host 'PASS Assert-CleanCoverageLog clean log'
-foreach ($bad in @('vcover-6854 conflicting records', '** Error: merge failed', 'Errors: 3')) {
+foreach ($bad in @('vcover-6854 conflicting records', '** Error: merge failed', 'Errors: 3', '# Errors: 3')) {
     Set-Content -LiteralPath $tmp -Value $bad
     $threw = $false
     try { Assert-CleanCoverageLog -Path $tmp } catch { $threw = $true }
