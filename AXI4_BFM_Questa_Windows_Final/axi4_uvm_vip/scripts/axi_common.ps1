@@ -100,6 +100,32 @@ function Require-File {
     }
 }
 
+function Resolve-AxiPath {
+    <#
+    .SYNOPSIS
+        Turn a possibly-relative script argument into an absolute path.
+    .DESCRIPTION
+        .NET resolves a relative path against the process working directory, which
+        for powershell.exe is C:\Windows\system32, not against the PowerShell
+        location the caller sees in their prompt. Passing a relative path straight
+        to [System.IO.Path]::GetFullPath therefore anchors it to system32 and the
+        subsequent file operation fails with an access-denied that names an
+        unexpected directory.
+
+        Anchoring to an explicit base directory instead means a relative argument
+        always means "relative to the project", which is what a caller typing a
+        path at the project prompt expects. Absolute paths are returned unchanged.
+        Windows PowerShell 5.1 compatible: no ternary and no .NET Core-only APIs.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Base
+    )
+    if (!$Path) { throw 'Resolve-AxiPath needs a non-empty path.' }
+    if ([System.IO.Path]::IsPathRooted($Path)) { return [System.IO.Path]::GetFullPath($Path) }
+    return [System.IO.Path]::GetFullPath((Join-Path $Base $Path))
+}
+
 function Assert-CoveragePercent {
     <#
     .SYNOPSIS

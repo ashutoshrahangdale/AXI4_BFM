@@ -176,6 +176,27 @@ try { Get-CoverageBinCounts -ReportPath ($tmp + '.missing') | Out-Null } catch {
 Check 'bin counts missing report throws' $threw
 Remove-Item -LiteralPath $tmp -Force
 
+# --- Resolve-AxiPath ----------------------------------------------------------
+# A relative argument typed at a project prompt must resolve against the project,
+# not against the powershell.exe process directory (C:\Windows\system32). The
+# phase5 collector failed with an access-denied on system32\_pkg_check before
+# this helper existed; these checks pin the fix.
+$base = 'C:\project\axi4_uvm_vip'
+Check 'resolve relative output dir' (
+    (Resolve-AxiPath -Path '_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check')
+Check 'resolve relative zip' (
+    (Resolve-AxiPath -Path '_pkg_check.zip' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check.zip')
+Check 'resolve absolute path unchanged' (
+    (Resolve-AxiPath -Path 'C:\elsewhere\x.zip' -Base $base) -eq 'C:\elsewhere\x.zip')
+Check 'resolve dot-relative path' (
+    (Resolve-AxiPath -Path '.\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check')
+Check 'resolve ignores process directory' (
+    (Resolve-AxiPath -Path '_pkg_check' -Base $base) -notmatch 'system32')
+Check 'resolve nested relative path' (
+    (Resolve-AxiPath -Path 'sub\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\sub\_pkg_check')
+Check 'resolve normalises dot segments' (
+    (Resolve-AxiPath -Path '.\a\..\_pkg_check' -Base $base) -eq 'C:\project\axi4_uvm_vip\_pkg_check')
+
 Write-Host ''
 if ($fail) { Write-Host "SMOKE FAIL: $fail check(s) failed"; exit 1 }
 Write-Host 'SMOKE PASS: all shared-script checks passed'
