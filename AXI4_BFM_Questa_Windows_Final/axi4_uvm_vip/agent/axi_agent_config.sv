@@ -27,7 +27,7 @@ class axi_agent_config #(`AXI_VIP_PARAMS) extends uvm_object;
   bit error_on_reads=1, error_on_writes=1;
   logic [1:0] error_response=AXI_SLVERR;
   user_t buser_pattern='0, ruser_pattern='0;
-  string inject=""; // isolated checker tests only
+  axi_inject_e inject=AXI_INJECT_NONE; // isolated checker tests only
   memory_t mem;
   `uvm_object_param_utils(axi_agent_config #(`AXI_VIP_ARGS))
   function new(string name="axi_agent_config");
