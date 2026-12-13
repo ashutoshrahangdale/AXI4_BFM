@@ -61,6 +61,39 @@ function automatic int axi_negative_index(string scenario);
     default:return -1;
   endcase
 endfunction
+// Map the plusarg scenario name onto the injection enum. Returns
+// AXI_INJECT_NONE for "" so the same call works for "no injection".
+function automatic axi_inject_e axi_inject_from_name(string scenario);
+  case(scenario)
+    "":return AXI_INJECT_NONE;
+    "4k":return AXI_INJECT_4K;
+    "reserved":return AXI_INJECT_RESERVED;
+    "wrap_len":return AXI_INJECT_WRAP_LEN;
+    "wrap_align":return AXI_INJECT_WRAP_ALIGN;
+    "oversize":return AXI_INJECT_OVERSIZE;
+    "bad_len":return AXI_INJECT_BAD_LEN;
+    "cache":return AXI_INJECT_CACHE;
+    "strobe":return AXI_INJECT_STROBE;
+    "early_wlast":return AXI_INJECT_EARLY_WLAST;
+    "missing_wlast":return AXI_INJECT_MISSING_WLAST;
+    "early_rlast":return AXI_INJECT_EARLY_RLAST;
+    "missing_rlast":return AXI_INJECT_MISSING_RLAST;
+    "early_b":return AXI_INJECT_EARLY_B;
+    "early_r":return AXI_INJECT_EARLY_R;
+    "bad_bid":return AXI_INJECT_BAD_BID;
+    "bad_rid":return AXI_INJECT_BAD_RID;
+    "duplicate_b":return AXI_INJECT_DUPLICATE_B;
+    "unexpected_b":return AXI_INJECT_UNEXPECTED_B;
+    "wunstable":return AXI_INJECT_WUNSTABLE;
+    "missing_b":return AXI_INJECT_MISSING_B;
+    "normal_exokay":return AXI_INJECT_NORMAL_EXOKAY;
+    "awunstable":return AXI_INJECT_AWUNSTABLE;
+    "arunstable":return AXI_INJECT_ARUNSTABLE;
+    "bunstable":return AXI_INJECT_BUNSTABLE;
+    "runstable":return AXI_INJECT_RUNSTABLE;
+    default:return AXI_INJECT_NONE;
+  endcase
+endfunction
 function automatic string axi_negative_report(string scenario);
   case(scenario)
     "4k","reserved","bad_len":return "AXI_P_AW_GEOM";
@@ -87,7 +120,8 @@ endfunction
   task body();
     item_t t,rsp;
     after_reset(); tick(4);
-    cfg.master_cfg.inject=scenario; cfg.slave_cfg.inject=scenario;
+    cfg.master_cfg.inject=axi_inject_from_name(scenario);
+    cfg.slave_cfg.inject=axi_inject_from_name(scenario);
     case(scenario)
       "4k": t=make_item(1,addr_t'('h1000-LANES),0,2);
       "reserved": begin t=make_item(1,addr_t'('h800)); t.burst=AXI_BURST_RESERVED; end
@@ -133,13 +167,13 @@ endfunction
 
       // Reuse the same AXI ID immediately. This verifies that the per-ID
       // read queue and beat index were cleared by the recovery path.
-      cfg.master_cfg.inject="";
-      cfg.slave_cfg.inject="";
+      cfg.master_cfg.inject=AXI_INJECT_NONE;
+      cfg.slave_cfg.inject=AXI_INJECT_NONE;
       transact(make_item(0,addr_t'('h800),t.id));
     end
 
     tick(45);
-    cfg.master_cfg.inject=""; cfg.slave_cfg.inject="";
+    cfg.master_cfg.inject=AXI_INJECT_NONE; cfg.slave_cfg.inject=AXI_INJECT_NONE;
     pulse_reset();
     cfg.slave_cfg.hold_w=0; cfg.slave_cfg.hold_ar=0;
     cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;

@@ -164,7 +164,7 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
       if (vif.mon_cb.ARESETn !== 1'b1) continue;
       if (sending) begin
         if (vif.mon_cb.AWREADY !== 1'b1) begin
-          if (cfg.inject=="awunstable" && !flipped) begin
+          if (cfg.inject==AXI_INJECT_AWUNSTABLE && !flipped) begin
             vif.AWADDR<=vif.mon_cb.AWADDR ^ ADDR_WIDTH'(1);
             flipped=1;
           end
@@ -200,7 +200,7 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
       if (sending) begin
         if (vif.mon_cb.WREADY !== 1'b1) begin
           tr.data_wait_cycles++;
-          if (cfg.inject=="wunstable" && !flipped) begin
+          if (cfg.inject==AXI_INJECT_WUNSTABLE && !flipped) begin
             vif.WDATA<=vif.mon_cb.WDATA ^ 1; flipped=1;
           end
           continue;
@@ -226,8 +226,8 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
         if (gap!=0) gap--;
       end else begin
         last_bit=(beat==tr.beats()-1);
-        if (cfg.inject=="early_wlast" && beat==0) last_bit=1;
-        if (cfg.inject=="missing_wlast") last_bit=0;
+        if (cfg.inject==AXI_INJECT_EARLY_WLAST && beat==0) last_bit=1;
+        if (cfg.inject==AXI_INJECT_MISSING_WLAST) last_bit=0;
         vif.WDATA<=tr.data[beat]; vif.WSTRB<=tr.strb[beat]; vif.WLAST<=last_bit;
         vif.WUSER<=(USER_WIDTH==0)?'0:tr.data_user[beat];
         vif.WVALID<=1; sending=1;
@@ -272,7 +272,7 @@ class axi_master_driver #(`AXI_VIP_PARAMS) extends axi_driver #(`AXI_VIP_ARGS);
       if (vif.mon_cb.ARESETn !== 1'b1) continue;
       if (sending) begin
         if (vif.mon_cb.ARREADY !== 1'b1) begin
-          if (cfg.inject=="arunstable" && !flipped) begin
+          if (cfg.inject==AXI_INJECT_ARUNSTABLE && !flipped) begin
             vif.ARADDR<=vif.mon_cb.ARADDR ^ ADDR_WIDTH'(1);
             flipped=1;
           end

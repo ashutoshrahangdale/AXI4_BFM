@@ -65,7 +65,38 @@ if ($Sequence) { $tag+="_$Sequence" }
 if ($Negative) { $tag+="_$Negative" }
 if ($RunTag) { $tag+="_$RunTag" }
 $runDir=Join-Path $profileDir $tag
-$compileKey="$profile|$Vsim|$uvm|$DutFileList|$DutAdapter"
+
+# Fingerprint every compile input so -Reuse cannot silently run against a stale
+# library. Without this, editing a .sv source leaves the key unchanged and the
+# regression reports results for the previous build.
+function Get-AxiSourceFingerprint([string[]]$Paths) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $sb = New-Object System.Text.StringBuilder
+        foreach ($path in ($Paths | Sort-Object -Unique)) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+                [void]$sb.Append('missing:' + $path + "`n")
+                continue
+            }
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            $hash  = $sha.ComputeHash($bytes)
+            [void]$sb.Append($path + ':' + [System.BitConverter]::ToString($hash).Replace('-','') + "`n")
+        }
+        $final = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($sb.ToString()))
+        return [System.BitConverter]::ToString($final).Replace('-','')
+    } finally { $sha.Dispose() }
+}
+# filelist.f lists the project sources; resolve each entry to a real path. Lines
+# starting with a switch (+incdir+, -f, ...) are skipped: they name directories
+# or nested lists that the compiled sources already cover.
+$sourceFiles = @(Join-Path $root 'filelist.f')
+foreach ($line in (Get-Content -LiteralPath (Join-Path $root 'filelist.f'))) {
+    $entry = $line.Trim()
+    if (!$entry -or $entry.StartsWith('+') -or $entry.StartsWith('-') -or $entry.StartsWith('//') -or $entry.StartsWith('#')) { continue }
+    $sourceFiles += (Join-Path $root $entry)
+}
+$sourceFingerprint = Get-AxiSourceFingerprint -Paths $sourceFiles
+$compileKey="$profile|$Vsim|$uvm|$DutFileList|$DutAdapter|$sourceFingerprint"
 New-Item -ItemType Directory -Force -Path $libDir,$runDir | Out-Null
 $transcript=Join-Path $runDir 'transcript.log'
 $ucdb=Join-Path $runDir 'coverage.ucdb'

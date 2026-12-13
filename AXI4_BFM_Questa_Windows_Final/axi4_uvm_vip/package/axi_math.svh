@@ -2,6 +2,44 @@
 typedef enum logic [1:0] {AXI_FIXED, AXI_INCR, AXI_WRAP, AXI_BURST_RESERVED} axi_burst_e;
 typedef enum logic [1:0] {AXI_OKAY, AXI_EXOKAY, AXI_SLVERR, AXI_DECERR} axi_resp_e;
 
+// Fault-injection selector for the isolated checker tests.
+//
+// Replaces the free-form string that used to be compared literally in twelve
+// places (and once inside a case statement). A misspelt scenario name is now a
+// compile error rather than a silent no-op that quietly turns a negative test
+// into a passing one.
+//
+// AXI_INJECT_NONE is the "no injection" value and is the default; it is
+// deliberately first so '0 and an unassigned variable both mean "none".
+typedef enum {
+  AXI_INJECT_NONE,
+  AXI_INJECT_4K,
+  AXI_INJECT_RESERVED,
+  AXI_INJECT_WRAP_LEN,
+  AXI_INJECT_WRAP_ALIGN,
+  AXI_INJECT_OVERSIZE,
+  AXI_INJECT_BAD_LEN,
+  AXI_INJECT_CACHE,
+  AXI_INJECT_STROBE,
+  AXI_INJECT_EARLY_WLAST,
+  AXI_INJECT_MISSING_WLAST,
+  AXI_INJECT_EARLY_RLAST,
+  AXI_INJECT_MISSING_RLAST,
+  AXI_INJECT_EARLY_B,
+  AXI_INJECT_EARLY_R,
+  AXI_INJECT_BAD_BID,
+  AXI_INJECT_BAD_RID,
+  AXI_INJECT_DUPLICATE_B,
+  AXI_INJECT_UNEXPECTED_B,
+  AXI_INJECT_WUNSTABLE,
+  AXI_INJECT_MISSING_B,
+  AXI_INJECT_NORMAL_EXOKAY,
+  AXI_INJECT_AWUNSTABLE,
+  AXI_INJECT_ARUNSTABLE,
+  AXI_INJECT_BUNSTABLE,
+  AXI_INJECT_RUNSTABLE
+} axi_inject_e;
+
 class axi_util #(`AXI_VIP_PARAMS);
   localparam int LANES = DATA_WIDTH/8;
   typedef logic [ADDR_WIDTH-1:0] addr_t;

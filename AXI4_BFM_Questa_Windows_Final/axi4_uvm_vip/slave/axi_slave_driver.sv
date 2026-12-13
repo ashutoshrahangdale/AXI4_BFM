@@ -121,8 +121,17 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
         end
       end
       // Malformed WLAST has no specified recovery. Do not fabricate B eligibility.
-      if (bad_last) continue;
-      if (cfg.inject=="missing_b") continue;
+      //
+      // The descriptor was accepted on AW (accept_aw below increments nw) and is
+      // now dropped without a B response, so the matching nw-- at B completion
+      // never runs. Return the credit here: it models AW-channel acceptance,
+      // which really did happen, and keeps max_outstanding_writes from leaking
+      // down to zero (which would stall AWREADY forever) if a future test ever
+      // drives more than max_outstanding_writes such writes without a reset.
+      // The current negative-case sequence resets before that can happen, so
+      // this is defensive rather than a fix for an observed failure.
+      if (bad_last) begin nw--; continue; end;
+      if (cfg.inject==AXI_INJECT_MISSING_B) begin nw--; continue; end;
       code = valid_geometry && !bad_strobe ? map_code(low(t),high(t),1) : AXI_SLVERR;
       update_mem=(code==AXI_OKAY);
       if (update_mem && t.lock && cfg.exclusive_enable) begin
@@ -187,25 +196,25 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
     id_t id;
     logic [1:0] code;
     if(b_sending) begin
-      if(cfg.inject=="bunstable" && !mutation && vif.mon_cb.BREADY===1'b0) begin
+      if(cfg.inject==AXI_INJECT_BUNSTABLE && !mutation && vif.mon_cb.BREADY===1'b0) begin
         vif.BRESP<=vif.mon_cb.BRESP ^ 2'b01;
         mutation=1;
       end
       return;
     end
     b_index=select_slot(b_q);
-    if (!mutation && (cfg.inject=="unexpected_b" || (cfg.inject=="duplicate_b" && b_completed) ||
-        (cfg.inject=="early_b" && aw_q.size()!=0))) begin
+    if (!mutation && (cfg.inject==AXI_INJECT_UNEXPECTED_B || (cfg.inject==AXI_INJECT_DUPLICATE_B && b_completed) ||
+        (cfg.inject==AXI_INJECT_EARLY_B && aw_q.size()!=0))) begin
       b_index=-1; code=AXI_OKAY;
       case(cfg.inject)
-        "early_b": id=aw_q[0].id;
-        "duplicate_b": id=completed_b_id;
+        AXI_INJECT_EARLY_B: id=aw_q[0].id;
+        AXI_INJECT_DUPLICATE_B: id=completed_b_id;
         default: id='1;
       endcase
       mutation=1;
     end else if(b_index>=0) begin
       t=b_q[b_index].tr; code=t.resp[0]; id=t.id;
-      if(!mutation && cfg.inject=="bad_bid") begin id=id^id_t'(1); mutation=1; end
+      if(!mutation && cfg.inject==AXI_INJECT_BAD_BID) begin id=id^id_t'(1); mutation=1; end
     end else begin vif.BVALID<=0; return; end
     vif.BID<=id; vif.BRESP<=code; vif.BUSER<=(USER_WIDTH==0)?'0:cfg.buser_pattern;
     vif.BVALID<=1; b_sending=1;
@@ -229,7 +238,7 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
     id_t id;
     bit last_bit;
     if(r_sending) begin
-      if(cfg.inject=="runstable" && !mutation && vif.mon_cb.RREADY===1'b0) begin
+      if(cfg.inject==AXI_INJECT_RUNSTABLE && !mutation && vif.mon_cb.RREADY===1'b0) begin
         vif.RDATA<=vif.mon_cb.RDATA ^ DATA_WIDTH'(1);
         mutation=1;
       end
@@ -237,16 +246,16 @@ class axi_slave_driver #(`AXI_VIP_PARAMS) extends uvm_component;
     end
     if(r_locked>=0) r_index=(r_q[r_locked].due<=vif.mon_cb.cycle_no)?r_locked:-1;
     else r_index=select_slot(r_q,cfg.r_interleave && last_r_valid,last_r);
-    if(!mutation && cfg.inject=="early_r" && vif.mon_cb.ARVALID===1) begin
+    if(!mutation && cfg.inject==AXI_INJECT_EARLY_R && vif.mon_cb.ARVALID===1) begin
       r_index=-1; mutation=1; vif.RID<=vif.mon_cb.ARID;
       vif.RDATA<='0; vif.RRESP<=AXI_OKAY; vif.RLAST<=1; vif.RUSER<='0;
     end else if(r_index>=0) begin
       t=r_q[r_index].tr; i=r_q[r_index].beat; id=t.id; last_bit=(i==t.beats()-1);
       if(!cfg.r_interleave || !cfg.reorder_enable) r_locked=r_index;
-      if(!mutation && cfg.inject=="bad_rid") begin id=id^id_t'(1); mutation=1; end
-      if(!mutation && cfg.inject=="early_rlast") begin last_bit=1; mutation=1; end
-      if(cfg.inject=="missing_rlast") last_bit=0;
-      vif.RID<=id; vif.RDATA<=t.data[i]; vif.RRESP<=(cfg.inject=="normal_exokay")?AXI_EXOKAY:t.resp[i]; vif.RLAST<=last_bit;
+      if(!mutation && cfg.inject==AXI_INJECT_BAD_RID) begin id=id^id_t'(1); mutation=1; end
+      if(!mutation && cfg.inject==AXI_INJECT_EARLY_RLAST) begin last_bit=1; mutation=1; end
+      if(cfg.inject==AXI_INJECT_MISSING_RLAST) last_bit=0;
+      vif.RID<=id; vif.RDATA<=t.data[i]; vif.RRESP<=(cfg.inject==AXI_INJECT_NORMAL_EXOKAY)?AXI_EXOKAY:t.resp[i]; vif.RLAST<=last_bit;
       vif.RUSER<=(USER_WIDTH==0)?'0:cfg.ruser_pattern;
     end else begin vif.RVALID<=0; vif.RLAST<=0; return; end
     vif.RVALID<=1; r_sending=1;

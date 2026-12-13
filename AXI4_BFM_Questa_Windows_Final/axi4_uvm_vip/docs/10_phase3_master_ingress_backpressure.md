@@ -142,9 +142,9 @@ The regression must show 12 positive PASS results and 25 negative PASS results p
 
 ### Evidence files
 
-- Full run transcript: [phase3_full_regression.txt](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/phase3_full_regression.txt)
+- Full run transcript: `phase3_full_regression.txt`
 - Combined reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_256.txt)
-- Targeted ingress reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/coverage_256.txt)
+- Targeted ingress reports: `32-bit`, `64-bit`, `128-bit`, `256-bit`
 
 ### Validation boundary
 
