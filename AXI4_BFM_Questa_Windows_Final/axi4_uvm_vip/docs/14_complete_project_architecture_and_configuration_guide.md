@@ -980,8 +980,8 @@ Paths below are relative to `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/`. The i
 | (root) filelist.f | Explicit SystemVerilog compile order and include directories. |
 | (root) Makefile | Optional GNU Make targets: questa, compile, regression, vcs; width/test/topology defaults. |
 | (root) run_questa.cmd | Windows wrapper around scripts/run_questa.ps1. |
-| (root) phase2_full_regression.txt | Historical Phase 2 run transcript. |
-| (root) all_merged_32/64/128/256.txt | Root-level merged report snapshots; inspect phase-specific docs for which are applicable/current. |
+| (root) phase2_full_regression.txt | Historical Phase 2 run transcript. Ends at `PHASE2_FULL_REGRESSION=PASS`; the trailing `finally` error is an operator pasting a block into an interactive prompt, not a regression failure. |
+| (root) all_merged_32/64/128/256.txt | **Stale Phase 2 snapshots, not current evidence.** Each lists nine covergroup types and no `ingress_queue`; the phase-3 ingress covergroup was added after they were captured. They are the evidence for the Phase 1 bin counts in `docs/09`, and `validation/evidence_check.py` re-derives those counts from them. They cannot support any phase-3-or-later claim. Use `phase5_closure_evidence.zip` (ten types, including `ingress_queue`) for anything current. |
 | (root) phase5_closure_evidence.zip | Audited Phase 5 evidence package. |
 | interface/ | axi_if.sv: five channels, widths, modports, clocking block and soft reset request. |
 | package/ | axi_vip_defs.svh: compile defaults/macros; axi_math.svh: shared geometry types/functions; axi_vip_pkg.sv: include order and UVM package. |
