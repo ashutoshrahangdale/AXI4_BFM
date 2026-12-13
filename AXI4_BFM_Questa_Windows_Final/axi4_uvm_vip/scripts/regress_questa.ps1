@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [int[]]$Widths = @(32,64,128,256),
-    [uint32[]]$Seeds = @(11,37,101),
+    [int[]]$Widths = @(),
+    [uint32[]]$Seeds = @(),
     [int]$AddrWidth=32,[int]$IdWidth=4,[int]$UserWidth=4,
     [string]$QuestaBin='', [string]$UvmHome=$env:UVM_HOME,
     [switch]$IncludeNegative,[switch]$IncludeDemoDuts,[switch]$CodeCoverage,
@@ -10,7 +10,12 @@ param(
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'axi_common.ps1')
 . (Join-Path $PSScriptRoot 'axi_matrix.ps1')
-if (!$Widths -or !$Seeds) { throw 'Specify at least one width and seed.' }
+# Defaults come from $AxiDefaultWidths/$AxiDefaultSeeds (axi_matrix.ps1), the one
+# definition of the signed-off matrix. A param initializer runs before the
+# dot-source below, so it cannot reference them without a literal copy that would
+# drift silently whenever the matrix changed.
+if (!$Widths) { $Widths = $AxiDefaultWidths }
+if (!$Seeds) { $Seeds = $AxiDefaultSeeds }
 if (@($Seeds | Sort-Object -Unique).Count -ne $Seeds.Count) { throw 'Seed list contains duplicates.' }
 if ($RepairLegacyUcdb -and ($IncludeNegative -or $IncludeDemoDuts)) {
     throw '-RepairLegacyUcdb only re-merges positive loopback UCDBs. Omit -IncludeNegative and -IncludeDemoDuts.'

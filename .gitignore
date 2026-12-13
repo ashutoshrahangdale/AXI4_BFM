@@ -1,9 +1,14 @@
 # Simulator and build output.
 #
 # Deliberately narrow: this repository tracks its sign-off evidence (for example
-# phase5_closure_evidence.zip, phase5_full_regression.txt, all_merged_*.txt and
-# validation/linux_results.txt). Do not add broad patterns such as "*.txt",
-# "*.log" or "*.zip" here - they would silently hide those artifacts.
+# phase5_closure_evidence.zip, all_merged_*.txt and validation/linux_results.txt).
+# Do not add broad patterns such as "*.txt", "*.log" or "*.zip" here - they would
+# silently hide those artifacts.
+#
+# phase5_full_regression.txt is NOT tracked and NOT ignored. It is a 444-run
+# console log that phase5_run_closure.ps1 reproduces and that is already kept
+# inside the tracked evidence zip, so no rule here hides it: it shows up in
+# git status when regenerated and is committed only if you choose to add it.
 
 # Questa run output. run_questa.ps1 writes sim/questa/<profile>/_library plus a
 # per-run directory holding transcript.log and coverage.ucdb.

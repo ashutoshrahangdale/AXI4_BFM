@@ -851,12 +851,12 @@ Class files included by axi_vip_pkg.sv or axi_test_pkg.sv are not separate filel
 | Script / file | Role |
 | --- | --- |
 | run_questa.cmd | Thin Windows command wrapper to PowerShell runner. |
-| scripts/axi_common.ps1 | Shared helpers dot-sourced by every runner: tool discovery, UVM source lookup, artifact checks and the single coverage-log error definition. |
+| scripts/axi_common.ps1 | Shared helpers dot-sourced by every runner: tool discovery, UVM source lookup, artifact checks, path resolution and the single coverage-log error definition. |
 | scripts/axi_matrix.ps1 | Single source of truth for the regression matrix: widths, seeds, positive tests, 25 negative cases and the three parameter profiles. Edit here, not in the runners. |
 | scripts/axi_scripts_selftest.ps1 | Behavioural self-test of the two shared scripts. Needs no Questa and no simulator; exits non-zero on any failure. |
 | scripts/run_questa.ps1 | Finds Questa and UVM; builds/validates profile library; launches vsim; checks AXI_RESULT PASS; saves UCDB/report and optional waveform. |
-| scripts/regress_questa.ps1 | Runs a test/seed matrix; merges positive and optional negative UCDBs; creates detailed coverage reports; detects merge errors even when exit code is zero. |
-| scripts/regress_parameterization.ps1 | Runs the three Phase 4/5 parameter profiles across the requested data widths. |
+| scripts/regress_questa.ps1 | Runs a test/seed matrix; merges positive and optional negative UCDBs; creates detailed coverage reports; detects merge errors even when exit code is zero. Omitting `-Widths`/`-Seeds` uses the matrix defaults. |
+| scripts/regress_parameterization.ps1 | Runs the three Phase 4/5 parameter profiles across the requested data widths. Omitting `-Widths`/`-Seeds` uses the matrix defaults. |
 | scripts/phase5_run_closure.ps1 | Runs and audits Phase 5: 12 specializations, 144 positive + 300 negative simulations, report/UCDB/log checks. |
 | scripts/phase5_collect_reports.ps1 | Collects 444 transcripts, 36 reports, 36 UCDBs, 72 merge/report logs and regression log into ZIP with SHA-256 manifest. |
 | scripts/questa_run.do | Saves per-run UCDB with unique internal testname, optional waveform logging, run -all and exit. |

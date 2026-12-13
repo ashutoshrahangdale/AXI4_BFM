@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [int[]]$Widths = @(32,64,128,256),
-    [uint32[]]$Seeds = @(11,37,101),
+    [int[]]$Widths = @(),
+    [uint32[]]$Seeds = @(),
     [string]$QuestaBin = '',
     [string]$UvmHome = $env:UVM_HOME,
     [switch]$IncludeNegative,
@@ -10,7 +10,13 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'axi_common.ps1')
 . (Join-Path $PSScriptRoot 'axi_matrix.ps1')
-if (!$Widths -or !$Seeds) { throw 'Specify at least one data width and seed.' }
+# $AxiDefaultWidths/$AxiDefaultSeeds (axi_matrix.ps1) are the single definition
+# of the signed-off width and seed matrix. A param initializer runs before the
+# dot-source above, so it cannot reference them; a literal copy there would drift
+# silently whenever the matrix changed, and the selftest only compared counts.
+# Omitted -Widths/-Seeds therefore mean the matrix values, applied here.
+if (!$Widths) { $Widths = $AxiDefaultWidths }
+if (!$Seeds) { $Seeds = $AxiDefaultSeeds }
 if (@($Seeds | Sort-Object -Unique).Count -ne $Seeds.Count) { throw 'Seed list contains duplicates.' }
 $regress = Join-Path $PSScriptRoot 'regress_questa.ps1'
 if (!(Test-Path -LiteralPath $regress -PathType Leaf)) { throw "Missing regression script: $regress" }

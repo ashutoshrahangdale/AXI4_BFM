@@ -9,8 +9,11 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'phase5_closure_evidence' }
 if (!$ZipPath) { $ZipPath = Join-Path $root 'phase5_closure_evidence.zip' }
-$OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
-$ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
+# A relative -OutputDirectory or -ZipPath is anchored to $root, not to the process
+# directory, so "relative" means "relative to the project" regardless of how
+# powershell.exe was started. See Resolve-AxiPath in axi_common.ps1.
+$OutputDirectory = Resolve-AxiPath -Path $OutputDirectory -Base $root
+$ZipPath = Resolve-AxiPath -Path $ZipPath -Base $root
 
 # The matrix owns the widths, profiles, tests and negative cases. The seed list
 # is the one the regression runs; keep it in sync with $AxiDefaultSeeds.
