@@ -198,3 +198,43 @@ endclass
     cfg.master_cfg.hold_b=0; cfg.master_cfg.hold_r=0;
   endtask
 endclass
+
+// ---------------------------------------------------------------------------
+// B-08: virtual sequence.
+//
+// Runs on the environment's virtual sequencer and reaches the physical master
+// sequencer through `p_sequencer`, instead of being handed one by the test.
+// This is the pattern that lets one sequence coordinate several agents: in a
+// multi-agent environment the body() below would start a slave-side policy
+// sequence on p_sequencer.slave_sqr at the same time.
+// ---------------------------------------------------------------------------
+class axi_virtual_smoke_seq #(`AXI_VIP_PARAMS) extends uvm_sequence #(uvm_sequence_item);
+  typedef axi_seq_item #(`AXI_VIP_ARGS) item_t;
+  typedef axi_env_config #(`AXI_VIP_ARGS) cfg_t;
+  typedef axi_virtual_sequencer #(`AXI_VIP_ARGS) vsqr_t;
+  typedef axi_single_write_seq #(`AXI_VIP_ARGS) single_write_t;
+  typedef axi_burst_write_seq #(`AXI_VIP_ARGS) burst_write_t;
+
+  `uvm_object_param_utils(axi_virtual_smoke_seq #(`AXI_VIP_ARGS))
+  `uvm_declare_p_sequencer(vsqr_t)
+
+  function new(string name="axi_virtual_smoke_seq"); super.new(name); endfunction
+
+  task body();
+    single_write_t w;
+    burst_write_t  b;
+    if (p_sequencer == null)
+      `uvm_fatal("AXI_VSEQ","Virtual sequence must run on axi_virtual_sequencer")
+    p_sequencer.require_master("axi_virtual_smoke_seq");
+
+    // First child runs through the physical master sequencer, located via
+    // p_sequencer rather than through the test's hierarchy.
+    w = single_write_t::type_id::create("vseq_single_write");
+    w.cfg = p_sequencer.cfg;
+    w.start(p_sequencer.master_sqr);
+
+    b = burst_write_t::type_id::create("vseq_burst_write");
+    b.cfg = p_sequencer.cfg;
+    b.start(p_sequencer.master_sqr);
+  endtask
+endclass

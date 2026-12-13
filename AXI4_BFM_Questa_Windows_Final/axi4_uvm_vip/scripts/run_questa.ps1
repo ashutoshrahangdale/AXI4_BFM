@@ -117,7 +117,11 @@ try {
             Invoke-Questa -Exe $Vmap -Arguments @('work',(Join-Path $libDir 'work').Replace('\','/'))
         } finally { Pop-Location }
         $env:MODELSIM=$map
-        $common=@('-sv','-work','work','-timescale','1ns/1ps','+define+UVM_NO_DPI',"+incdir+$uvm")
+        # -assert cover collects assertion pass/fail and cover-property hits into
+        # the UCDB. Without it the checker's 15 assertions and 6 cover
+        # properties are simulated but never reported, so the closure gate could
+        # not tell "no assertion fired" from "no assertion existed".
+        $common=@('-sv','-work','work','-timescale','1ns/1ps','+define+UVM_NO_DPI',"+incdir+$uvm",'-assert','cover')
         Invoke-Questa -Exe $Vlog -Arguments ($common+@((Join-Path $uvm 'uvm_pkg.sv')))
         $defs=@("+define+AXI_DATA_WIDTH=$DataWidth","+define+AXI_ADDR_WIDTH=$AddrWidth",
                 "+define+AXI_ID_WIDTH=$IdWidth","+define+AXI_USER_WIDTH=$UserWidth")
@@ -156,7 +160,7 @@ try {
     $options=@('-onfinish','stop','-t','1ps','-sv_seed',"$Seed",'-l',$transcript,
         '-wlf',(Join-Path $runDir 'waves.wlf'))
     if (!$Gui) { $options+= '-c' }
-    if (!$NoCoverage) { $options+= @('-coverage','-cvgperinstance') }
+    if (!$NoCoverage) { $options+= @('-coverage','-cvgperinstance','-assert','debug') }
     if ($Wave -or $Gui) { $options+= '-voptargs=+acc' }
     $runArgs=@("+UVM_TESTNAME=$Test","+UVM_VERBOSITY=$Verbosity")
     if ($NoCoverage) { $runArgs+='+AXI_NO_COV' }

@@ -101,6 +101,10 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
   w_beat_t w_q[$];
   credit_q_t b_ready[id_t], r_ready[id_t];
   int unsigned w_index;
+  // Most recent exclusive (AWLOCK/ARLOCK=1) read descriptor per ID, recorded at
+  // AR acceptance. Used only for the exclusive-pairing counters below.
+  descriptor_t last_excl_rd[id_t];
+  int unsigned excl_paired_hits=0, excl_unpaired_hits=0;
   bit malformed_w, aw_stalled, b_stalled, r_stalled, b_illegal, r_illegal;
   longint unsigned cycle;
   int unsigned max_wait;
@@ -119,7 +123,7 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
 
 `define AXI_HOLD(NAME,V,R,P,U) \
   a_``NAME``_hold: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn !== 1'b1) \
-    (V && !R) |=> V && $stable(P) && ((USER_WIDTH==0) || $stable(U))) \
+    (V && !R) |=> V && $stable(P) && (!util_t::user_matters() || $stable(U))) \
     else fail({"AXI_P_",`"NAME`","_HOLD"},"VALID or payload changed before acceptance");
   `AXI_HOLD(AW,bus.AWVALID,bus.AWREADY,({bus.AWID,bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,bus.AWLOCK,bus.AWCACHE,bus.AWPROT,bus.AWQOS,bus.AWREGION}),bus.AWUSER)
   `AXI_HOLD(W,bus.WVALID,bus.WREADY,({bus.WDATA,bus.WSTRB,bus.WLAST}),bus.WUSER)
@@ -148,25 +152,25 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
   a_aw_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.AWVALID |-> (!$isunknown({bus.AWID,bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,
                                   bus.AWLOCK,bus.AWCACHE,bus.AWPROT,bus.AWQOS,bus.AWREGION}) &&
-                     ((USER_WIDTH==0) || !$isunknown(bus.AWUSER))))
+                     (!util_t::user_matters() || !$isunknown(bus.AWUSER))))
     else fail("AXI_P_X_CONTROL","Unknown AW payload/sideband");
   a_ar_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.ARVALID |-> (!$isunknown({bus.ARID,bus.ARADDR,bus.ARLEN,bus.ARSIZE,bus.ARBURST,
                                   bus.ARLOCK,bus.ARCACHE,bus.ARPROT,bus.ARQOS,bus.ARREGION}) &&
-                     ((USER_WIDTH==0) || !$isunknown(bus.ARUSER))))
+                     (!util_t::user_matters() || !$isunknown(bus.ARUSER))))
     else fail("AXI_P_X_CONTROL","Unknown AR payload/sideband");
   a_w_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.WVALID |-> (!$isunknown({bus.WLAST,bus.WSTRB}) &&
                     checker_known_enabled_bytes(bus.WDATA,bus.WSTRB) &&
-                    ((USER_WIDTH==0) || !$isunknown(bus.WUSER))))
+                    (!util_t::user_matters() || !$isunknown(bus.WUSER))))
     else fail("AXI_P_X_DATA","Unknown enabled WDATA byte, WSTRB, WLAST, or WUSER");
   a_b_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.BVALID |-> (!$isunknown({bus.BID,bus.BRESP}) &&
-                    ((USER_WIDTH==0) || !$isunknown(bus.BUSER))))
+                    (!util_t::user_matters() || !$isunknown(bus.BUSER))))
     else fail("AXI_P_X_CONTROL","Unknown BID/BRESP/BUSER");
   a_r_known: assert property (@(posedge bus.ACLK) disable iff (bus.ARESETn!==1)
     bus.RVALID |-> (!$isunknown({bus.RID,bus.RLAST,bus.RRESP}) &&
-                    ((USER_WIDTH==0) || !$isunknown(bus.RUSER))))
+                    (!util_t::user_matters() || !$isunknown(bus.RUSER))))
     else fail("AXI_P_X_CONTROL","Unknown RID/RLAST/RRESP/RUSER");
 
   // Credit updated only after sampled handshakes. Consume prior-edge credit
@@ -177,6 +181,7 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
     credit_t c;
     if(bus.ARESETn!==1) begin
       aw_q.delete(); w_q.delete(); b_ready.delete(); r_ready.delete(); w_index=0;
+      last_excl_rd.delete(); excl_paired_hits=0; excl_unpaired_hits=0;
       cycle=0; malformed_w=0; aw_stalled=0; b_stalled=0; r_stalled=0; b_illegal=0; r_illegal=0;
     end else begin
       cycle++;
@@ -184,6 +189,16 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
         d='{bus.AWID,bus.AWADDR,bus.AWLEN,bus.AWSIZE,bus.AWBURST,bus.AWLOCK,bus.AWCACHE,bus.AWPROT,bus.AWREGION};
         for(int j=0;j<r_ready[d.id].size();j++) if(r_ready[d.id][j].d===d)
           fail("AXI_P_EXCL_ORDER","Paired exclusive AW started before the exclusive read completed");
+        // Observability only: record whether the locked AW matches an exclusive
+        // read accepted earlier under the same ID. A mismatch is LEGAL -- it is
+        // how a failed exclusive is expressed (AXI4 A7.2), and
+        // sequences/axi_error_sequence.sv:19,22 rely on it -- so this must not
+        // raise a diagnostic. It exists so the coverage report can show that
+        // both the succeeded and the failed exclusive paths were exercised.
+        if(last_excl_rd.exists(d.id)) excl_paired_hits +=
+          (last_excl_rd[d.id].addr==d.addr && last_excl_rd[d.id].len==d.len &&
+           last_excl_rd[d.id].size==d.size) ? 1 : 0;
+        else excl_unpaired_hits++;
       end
       aw_stalled=(bus.AWVALID===1 && bus.AWREADY===0);
       if(bus.BVALID===1 && !$isunknown(bus.BID)) begin
@@ -254,6 +269,7 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
         c='0; c.since=cycle;
         c.d='{bus.ARID,bus.ARADDR,bus.ARLEN,bus.ARSIZE,bus.ARBURST,bus.ARLOCK,bus.ARCACHE,bus.ARPROT,bus.ARREGION};
         r_ready[bus.ARID].push_back(c);
+        if(bus.ARLOCK===1) last_excl_rd[bus.ARID]=c.d;
       end
       // Optional integration policy, not an AXI protocol deadline.
       if(max_wait!=0) begin
@@ -306,5 +322,10 @@ module axi_protocol_checker #(`AXI_VIP_PARAMS) (axi_if bus);
   c_ar: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.ARVALID&&bus.ARREADY);
   c_last_r_stall: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.RVALID&&bus.RLAST&&!bus.RREADY);
   c_full_duplex: cover property (@(posedge bus.ACLK) disable iff(!bus.ARESETn) bus.WVALID&&bus.WREADY&&bus.RVALID&&bus.RREADY);
-  final $display("AXI_PROTOCOL_DIAGNOSTICS=%0d (includes intentional negatives)",violations);
+  final begin
+    $display("AXI_PROTOCOL_DIAGNOSTICS=%0d (includes intentional negatives)",violations);
+    // Both must be non-zero in a full campaign: a matching locked AW is a
+    // successful exclusive, a non-matching one is a legal failed exclusive.
+    $display("AXI_EXCLUSIVE_PAIRING paired=%0d unpaired=%0d",excl_paired_hits,excl_unpaired_hits);
+  end
 endmodule

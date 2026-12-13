@@ -11,12 +11,23 @@ class axi_base_sequence #(`AXI_VIP_PARAMS) extends uvm_sequence #(axi_seq_item #
   virtual axi_if #(`AXI_VIP_ARGS) vif;
   int timeout_cycles=30000;
   protected int next_tid;
+  // Typed handle to the environment's virtual sequencer. Supplies the config
+  // without reaching into uvm_test_top, and lets a virtual sequence reach the
+  // physical sequencers. Declared here because `uvm_declare_p_sequencer` must
+  // precede the class body end; null when started on a bare sequencer.
+  `uvm_declare_p_sequencer(axi_virtual_sequencer #(`AXI_VIP_ARGS))
   `uvm_object_param_utils(axi_base_sequence #(`AXI_VIP_ARGS))
   function new(string name="axi_base_sequence"); super.new(name); endfunction
   task pre_start();
     super.pre_start();
+    // Preferred source: the virtual sequencer, which was handed the env config
+    // when the environment published it.
+    if(cfg==null && p_sequencer!=null) cfg=p_sequencer.cfg;
+    // Fallback: a bare/legacy sequencer still resolves the config by path, so
+    // every sequence written before the virtual sequencer existed keeps working.
     if(cfg==null && !uvm_config_db#(cfg_t)::get(get_sequencer(),"","env_cfg",cfg))
-      `uvm_fatal("AXI_CFG","Sequence requires env_cfg")
+      `uvm_fatal("AXI_CFG","Sequence requires env_cfg; start it on the environment virtual sequencer or set env_cfg on its sequencer")
+    if(cfg==null) `uvm_fatal("AXI_CFG","Sequence has no configuration")
     vif=cfg.master_cfg.vif;
     set_response_queue_depth(-1); // library batches are bounded and drained
   endtask

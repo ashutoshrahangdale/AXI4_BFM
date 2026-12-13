@@ -113,6 +113,13 @@ class axi_util #(`AXI_VIP_PARAMS);
     hi = upper_addr(a,len,size,burst);
     return ((hi >> ADDR_WIDTH)==0 && (lo>>12)==(hi>>12));
   endfunction
+  // Single decision point for "does USER carry meaning?"  USER_WIDTH==0 is
+  // emulated with one physical bit that every consumER must ignore; without a
+  // shared predicate the 12 call sites each re-derive the rule, and one that
+  // forgets it silently compares against a constant zero and can never fail.
+  static function bit user_matters();
+    return (USER_WIDTH != 0);
+  endfunction
   static function bit legal_cache(logic [3:0] c);
     if ($isunknown(c)) return 0;
     return c inside {4'h0,4'h1,4'h2,4'h3,4'h6,4'h7,4'ha,4'hb,4'he,4'hf};

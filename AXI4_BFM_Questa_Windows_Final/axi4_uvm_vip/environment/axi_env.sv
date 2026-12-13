@@ -9,6 +9,7 @@ class axi_env #(`AXI_VIP_PARAMS) extends uvm_env;
   typedef axi_agent #(`AXI_VIP_ARGS) agent_t;
   typedef axi_scoreboard #(`AXI_VIP_ARGS) scoreboard_t;
   typedef axi_coverage #(`AXI_VIP_ARGS) coverage_t;
+  typedef axi_virtual_sequencer #(`AXI_VIP_ARGS) vsequencer_t;
 
   env_cfg_t cfg;
   agent_t master_agent;
@@ -16,6 +17,7 @@ class axi_env #(`AXI_VIP_PARAMS) extends uvm_env;
   agent_t observation_agent;
   scoreboard_t scoreboard;
   coverage_t coverage;
+  vsequencer_t virtual_sequencer;
 
   `uvm_component_param_utils(axi_env #(`AXI_VIP_ARGS))
 
@@ -46,6 +48,13 @@ class axi_env #(`AXI_VIP_PARAMS) extends uvm_env;
       coverage = coverage_t::type_id::create("coverage", this);
       uvm_config_db#(env_cfg_t)::set(this, "coverage", "cfg", cfg);
     end
+    // The virtual sequencer owns no traffic; it only publishes handles to the
+    // physical sequencers below. It is built unconditionally so that a virtual
+    // sequence always has a valid p_sequencer, even in a single-agent
+    // environment where the other side is legitimately absent.
+    virtual_sequencer = vsequencer_t::type_id::create("virtual_sequencer", this);
+    virtual_sequencer.cfg = cfg;
+
     // Exactly one passive monitor feeds checking/coverage.  In loopback both
     // agents observe the same wires; connecting both would double-count every
     // transaction.  Prefer the master-side monitor when it is present.
@@ -56,6 +65,11 @@ class axi_env #(`AXI_VIP_PARAMS) extends uvm_env;
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
     if (observation_agent == null) `uvm_fatal("AXI_CFG","At least one observation agent is required")
+
+    // Publish the physical sequencers to the virtual sequencer. A null handle
+    // is meaningful: no active agent exists on that side of this topology.
+    virtual_sequencer.master_sqr = (master_agent != null) ? master_agent.sequencer : null;
+    virtual_sequencer.slave_sqr  = (slave_agent  != null) ? slave_agent.slave_sequencer : null;
     if (observation_agent != null) begin
       if (scoreboard != null) begin
         if (cfg.check_intent) begin

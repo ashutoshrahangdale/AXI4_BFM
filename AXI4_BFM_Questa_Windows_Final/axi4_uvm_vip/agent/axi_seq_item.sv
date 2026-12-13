@@ -44,8 +44,13 @@ class axi_seq_item #(`AXI_VIP_PARAMS) extends uvm_sequence_item;
     if (burst == AXI_INCR)
       (((int'(addr % 4096) >> size) + int'(len) + 1) << size) <= 4096;
     if (lock) {
+      // Constructive form of the AXI4 exclusive rules (A7.2), so legality is
+      // provable by inspection instead of needing enumeration: total bytes must
+      // be a power of two, at most 128 B (<=16 beats), and the start address
+      // must be aligned to that total. `len inside {0,1,3,7,15}` also holds for
+      // every solution but only incidentally; the kernel below is the rule.
       len inside {0,1,3,7,15};
-      ((int'(len)+1)<<size) <= 128;
+      ((int'(len)+1)<<size) inside {1,2,4,8,16,32,64,128};
       (addr & (((int'(len)+1)<<size)-1)) == 0;
       cache inside {0,2};
     }
@@ -57,6 +62,18 @@ class axi_seq_item #(`AXI_VIP_PARAMS) extends uvm_sequence_item;
     addr='0; id='0; len=0; size=3'($clog2(LANES)); burst=AXI_INCR;
     lock=0; cache=0; prot=0; qos=0; region=0; addr_user='0;
   endfunction
+  // ---- slave response-policy fields (set only by axi_slave_sequencer paths) ----
+  // When a descriptor is pulled from the slave sequencer these override the
+  // configuration-derived response for the transaction it is applied to.
+  //   is_resp        0 = ordinary (default) response path
+  //                  1 = force_resp below is the response code
+  //                  2 = suppress the response entirely (models a missing B/R)
+  //   force_resp     response code used when is_resp==1
+  //   extra_latency  added to the configuration latency for this transaction
+  int unsigned      resp_policy = 0;
+  logic [1:0]       force_resp  = AXI_OKAY;
+  int unsigned      extra_latency = 0;
+
   function int beats(); return int'(len)+1; endfunction
   function bit legal(); return util_t::legal_geometry(addr,len,size,burst,lock) && util_t::legal_cache(cache); endfunction
   function void alloc_write();
@@ -104,6 +121,7 @@ class axi_seq_item #(`AXI_VIP_PARAMS) extends uvm_sequence_item;
     end_cycle=o.end_cycle; response_cycle=o.response_cycle; addr_wait_cycles=o.addr_wait_cycles;
     data_wait_cycles=o.data_wait_cycles; resp_wait_cycles=o.resp_wait_cycles;
     aborted=o.aborted; unexpected_resp=o.unexpected_resp; wlast_error=o.wlast_error; rlast_error=o.rlast_error;
+    resp_policy=o.resp_policy; force_resp=o.force_resp; extra_latency=o.extra_latency;
   endfunction
   function string convert2string();
     return $sformatf("%s id=%0h addr=%0h beats=%0d size=%0d burst=%s lock=%b cache=%h prot=%h qos=%h region=%h epoch_tag=%0d ax=%0d end=%0d aborted=%b",

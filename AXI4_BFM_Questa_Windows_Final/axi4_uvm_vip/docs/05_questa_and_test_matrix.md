@@ -108,6 +108,8 @@ urg -dir positive.vdb -report vdb_report
 | `axi_error_test` | `axi_exclusive_access_seq`, `axi_error_response_seq` | Success/failure/replacement/invalidation, all response codes in supported profile, per-beat mixed read errors and failed-write memory integrity |
 | `axi_reset_test` | `axi_reset_during_transaction_seq` | Startup, idle and six in-flight cases, typed aborts and immediate reuse, watched abort counts |
 | `axi_ingress_backpressure_test` | `axi_ingress_backpressure_seq` | Fill both bounded pending FIFOs with one on-wire credit, prove producer backpressure, reset with each queue full, verify one abort per request and successful post-reset traffic |
+| `axi_virtual_sequence_test` | `axi_virtual_smoke_seq` (a virtual sequence) | Runs on `env.virtual_sequencer`, reaches the physical master sequencer through `p_sequencer.master_sqr`, and must produce write completions |
+| `axi_factory_test` | `axi_single_write_seq`, `axi_back_to_back_write_seq` | A user subclass of `axi_scoreboard` is installed with `set_type_override`; the environment must instantiate it and the substituted class must observe B completions |
 | `axi_sequence_test` | e.g. `-Sequence axi_wrap_burst_seq` | Any of the 27 named sequences from above; complete/drain; use matching slave profile |
 | `-Topology SlaveDut` / `MasterDut` | `axi_slave_dut_smoke_test` / `axi_master_dut_test` | One independent external RTL ownership pattern each; demo target is restricted |
 | `-Negative <case>` | `axi_negative_test` with a single intentional violation | Exactly one expected tagged diagnostic below, no unrelated UVM error/fatal |
