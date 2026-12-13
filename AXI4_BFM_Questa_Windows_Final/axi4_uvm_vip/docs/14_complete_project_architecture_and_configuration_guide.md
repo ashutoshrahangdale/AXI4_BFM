@@ -1010,6 +1010,7 @@ Paths below are relative to `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/`. The i
 | --- | --- |
 | validation/README.md | Records user-provided Windows Questa transcripts, merge recovery, local checks and optional commands. |
 | validation/axi_geometry_tb.sv | Standalone geometry tests for FIXED/INCR/WRAP addressing, lane masks, 4 KiB, exclusive and overflow cases at 32/64/128/256 bits. Not in `filelist.f`, so the Questa flow never compiles it; CI runs it with Verilator. |
+| validation/evidence_check.py | Checks signed-off docs against committed evidence: every cited filename must exist, and the coverage tables in `docs/12`/`docs/13` must match `phase5_closure_evidence.zip`. Truncates to two decimals to match Questa's display. No simulator or network; runs in CI. |
 | validation/geometry_check.py | Compile-checks `axi_geometry_tb.sv` with pyslang against the current `axi_math.svh`. Resolves the design without elaborating it, so it proves the testbench still compiles, not that its assertions pass. |
 | validation/slang_check.py | Runs pyslang semantic analysis against UVM 1.2 for seven parameter/topology profiles; static analysis, not simulation. |
 | validation/linux_results.txt | Actual Linux Verilator/pyslang validation record. Explicitly says no QuestaSim/VCS result and no UCDB is claimed. |

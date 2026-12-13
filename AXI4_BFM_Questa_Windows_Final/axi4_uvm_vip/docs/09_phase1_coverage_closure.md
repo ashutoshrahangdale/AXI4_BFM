@@ -41,13 +41,13 @@ Use the positive-only merged report and the positive-run transcript diagnostics 
 
 ## Reviewed artifacts
 
-- `phase1_final_regression.txt`: 144/144 simulations and four successful combined merges.
+- `phase1_final_regression.txt`: 144/144 simulations and four successful combined merges. This transcript was reported at sign-off but was never uploaded to the repository, so it cannot be re-read now. The 144/144 result above is recorded from the sign-off review, not re-verified here.
 - `all_merged_32.txt`
-- `all_merged64.txt`
+- `all_merged_64.txt`
 - `all_merged_128.txt`
 - `all_merged_256.txt`
 
-The report files are stored under `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/` on the repository's `main` branch. The Phase 1 source work remains on `phase1/coverage-closure`; it has not been merged into `main`.
+The four reports are stored under `AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/` on the repository's `main` branch and the bin counts in the table above are reproducible from them. Because that path is shared with later phases, these files are snapshots taken for this review rather than a record that is immutable in place; the Phase 5 archive is the immutable evidence set for this project. The Phase 1 source work remains on `phase1/coverage-closure`; it has not been merged into `main`.
 
 ## Closure decision
 

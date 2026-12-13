@@ -135,16 +135,16 @@ The regression must show 12 positive PASS results and 25 negative PASS results p
 
 ### Coverage closure
 
-- All four combined reports show **100% covergroup coverage** across 10 covergroup types and **100% directive coverage** across six directives, with no missing covergroup bins.
+- All four combined reports show **100% covergroup coverage** across 10 covergroup types and **100% directive coverage** across six directives, with no missing covergroup bins. The ten-type count and the 19/19 `ingress_queue` result are reproduced from the committed Phase 5 archive, which carries the same ten covergroups; the four root-level `all_merged_*.txt` files are a later snapshot that predates the `ingress_queue` covergroup and shows nine types, so they do not reproduce this specific figure.
 - The standalone ingress coverage report at each width shows `ingress_queue` at **19/19 bins (100%)**. Direction, occupancy, capacity, blocked state, direction/capacity cross and full/backpressure cross are all covered.
 - The directed ingress test reports pending limits W/R=2/2, peak depth=2/2, full-queue wait cycles=107/99, admitted=13/13, reset drops=2/2 and reset-blocked aborts=1/1.
 - The combined assertion report lists 11 assertion failure hits from the intentionally injected checker-negative scenarios; those negative runs passed their expected-diagnostic checks. This is not a count of failed simulations.
 
 ### Evidence files
 
-- Full run transcript: `phase3_full_regression.txt`
-- Combined reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_256.txt)
-- Targeted ingress reports: `32-bit`, `64-bit`, `128-bit`, `256-bit`
+- Full run transcript: `phase3_full_regression.txt`. This transcript was reported at sign-off but was never uploaded to the repository, so the 148/148 table above is recorded from the sign-off review and is not re-readable now. The Phase 5 archive supersedes it as a re-readable record of the same matrix at 444 runs.
+- Combined reports: [32-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_32.txt), [64-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_64.txt), [128-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_128.txt), [256-bit](https://github.com/ashutoshrahangdale/AXI4_BFM/blob/main/AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip/all_merged_256.txt). These root-level files are a later snapshot that predates the `ingress_queue` covergroup and list nine covergroup types; they cannot be used to re-check the ten-type Phase 3 figure.
+- Targeted ingress reports: the per-width `ingress_queue` reports named here were reported at sign-off but were never uploaded to the repository, so they are not available to re-read. The ingress covergroup and its 19/19 result are reproducible from the committed `phase5_closure_evidence.zip`.
 
 ### Validation boundary
 

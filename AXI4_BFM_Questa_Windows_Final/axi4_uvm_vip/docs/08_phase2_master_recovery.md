@@ -43,7 +43,7 @@ For both `early_rlast` and `missing_rlast`, the negative sequence now:
 
 ### Reviewed result — 8 December 2026
 
-The user-provided PowerShell transcript `phase2_targeted_regression.txt` was retrieved from the repository's `main` branch. It shows both targeted negative tests passing at every supported data width.
+The user-provided PowerShell transcript `phase2_targeted_regression.txt` was reported as retrieved from the repository's `main` branch. It is not in the repository now and was never committed, so the transcript cannot be re-read. The results below are recorded from the sign-off review. The targeted negative tests it covered are part of the full regression below, whose transcript is committed, so the behaviours remain observable there.
 
 | Data width | `early_rlast` | `missing_rlast` |
 |---|---:|---:|

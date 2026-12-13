@@ -11,6 +11,8 @@ name: static-checks
 #      that package members cannot reference.
 #   2. scripts/axi_scripts_selftest.ps1 - behavioural checks on the shared
 #      PowerShell helpers and the regression matrix.
+#   3. validation/evidence_check.py - verifies that sign-off docs cite files
+#      that exist and state percentages the committed evidence supports.
 #
 # It is a fast gate, not a replacement for the Questa regression.
 
@@ -52,6 +54,16 @@ jobs:
       - name: Compile bench against UVM
         working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
         run: python validation/slang_check.py "$GITHUB_WORKSPACE/uvm/uvm-core-main"
+
+      # Sign-off docs cite evidence files and state coverage percentages. Three
+      # phase transcripts were cited as "retrieved from main" and never existed
+      # in the repository, and a one-digit error in a percentage table reads
+      # exactly like a correct one. This check reads the committed closure
+      # archive and verifies both: every cited file exists, and every stated
+      # range is reproducible from the evidence. No simulator, no network.
+      - name: Check docs against committed evidence
+        working-directory: AXI4_BFM_Questa_Windows_Final/axi4_uvm_vip
+        run: python validation/evidence_check.py
 
       # axi_geometry_tb.sv is a self-checking testbench for the axi_util
       # addressing helpers, but it is not in filelist.f, so nothing in the
