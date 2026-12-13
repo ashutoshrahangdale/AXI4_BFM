@@ -14,6 +14,60 @@
 $AxiDefaultWidths = @(32, 64, 128, 256)
 $AxiDefaultSeeds = @(11, 37, 101)
 
+# Minimum total-covergroup percentage each merged report must reach, keyed by
+# the report stem under sim/questa/<profile>/.
+#
+#     positive_merged.txt  88.18% - 90.00%
+#     negative_merged.txt  49.35% - 50.62%
+#     all_merged.txt       98.18% - 100.00%
+#
+# One number cannot serve all three: a flat 95 would fail every negative merge,
+# and a flat 50 would not notice a positive merge losing half of the design.
+# Each floor sits below every profile that has ever passed and well above a
+# report that lost most of its bins.
+#
+# The runner enforces these while merging, and the Phase 5 auditor and evidence
+# collector re-read every report against the same table, so a report cannot be
+# written once, drift, and still be packaged as closure evidence.
+$AxiCoverageFloors = @{
+    'positive_merged' = 85
+    'negative_merged' = 45
+    'all_merged'      = 95
+}
+
+# Report stems in the order the runner writes them. Hashtable keys are
+# unordered, so iterate this list whenever order matters.
+$AxiCoverageReportStems = @('positive_merged', 'negative_merged', 'all_merged')
+
+# Covergroup types a merged report must describe. Nine are declared in
+# environment/axi_coverage.sv; the tenth is declared in the master driver, which
+# is why a report can look complete while missing the ingress evidence. Adding a
+# covergroup means adding it here, so the Phase 5 audit cannot pass a report that
+# silently lost a type.
+$AxiRequiredCovergroupTypes = @(
+    'geometry'
+    'channels'
+    'strobes'
+    'one_hot_lane'
+    'outstanding'
+    'completions'
+    'timing'
+    'resets'
+    'negative_policy'
+    'ingress_queue'
+)
+
+# The combined report is the only one expected to be fully hit: positive runs do
+# not exercise the negative-policy bins, so their unhit count is 25 by design.
+# docs/12 records the combined reports at 99.24-100.00% of bins and explains the
+# remainder as parameter-inapplicable bins: three four-plus-distinct-ID bins when
+# ID_WIDTH=1, and three USER bins when USER_WIDTH=0. The 12 combined reports in
+# the committed Phase 5 archive show 3 unhit in each ID=1 or USER=0
+# specialization and 0 in each baseline specialization, so the cap is 3 per
+# report, not 3 per campaign. A 95% floor alone would tolerate a dozen more, so
+# cap the remainder and name the bins that remain.
+$AxiMaxUnhitCombinedBins = 3
+
 function Get-AxiProfileName {
     <#
     .SYNOPSIS
@@ -41,8 +95,9 @@ function Get-AxiProfileName {
 #
 # Together with $AxiPositiveAllSeedTests and $AxiNegativeCases this yields the
 # published profile arithmetic: 6 single-seed + 2 tests x 3 seeds + 25 negative
-# = 37 runs per profile, 12 profiles = 444 transcripts. The collector derives
-# its expected totals from these counts instead of repeating literals.
+# = 37 runs per profile, 12 profiles = 444 transcripts. The Phase 5 auditor and
+# evidence collector derive their expected totals from these counts instead of
+# repeating literals, so editing a list here moves every total with it.
 $AxiPositiveSingleSeedTests = @(
     'axi_smoke_test'
     'axi_directed_test'

@@ -57,7 +57,9 @@ After the smoke gate passes, run the closure wrapper from the `axi4_uvm_vip` pro
 
 The wrapper runs all three parameter profiles, four data widths, 12 positive tests and 25 checker-negative scenarios per specialization. It verifies all 444 per-run transcripts, the 12 compile-time specializations, all 36 merged text reports, all 36 merged UCDBs and the merge/report logs before printing `PHASE5_CURRENT_MAIN_REGRESSION_AUDIT_PASS`. This is a regression-and-artifact audit, not a substitute for the final coverpoint/bin review.
 
-The expected total is **444 simulations** = 144 positive + 300 checker-negative, across 12 compile-time specializations. The regression compiles once per specialization and reuses the library for its tests.
+The expected total is **444 simulations** = 144 positive + 300 checker-negative, across 12 compile-time specializations. The regression compiles once per specialization and reuses the library for its tests. Every expected total is computed from `scripts/axi_matrix.ps1` rather than written out, so changing a test list, seed list or negative-scenario list moves the expected counts with it instead of leaving a stale literal behind.
+
+For each specialization the audit re-reads all three merged reports and requires: the 10 covergroup types (nine from `environment/axi_coverage.sv` plus `ingress_queue` from `master/axi_master_driver.sv`); the per-report floor from `$AxiCoverageFloors` (85 positive, 45 negative, 95 combined); and, for the combined report only, no more than three unhit bins, the documented parameter-inapplicable maximum. Each checker-negative transcript must also report exactly `AXI_PROTOCOL_DIAGNOSTICS=1`: zero would mean the injected fault never reached the checker and the run passed for the wrong reason.
 
 Monitor the log in another PowerShell window:
 
@@ -75,7 +77,7 @@ After the wrapper reports its audit PASS, run:
 .\scripts\phase5_collect_reports.ps1
 ```
 
-This verifies and packages the 444 run transcripts, all positive/negative/combined reports and UCDBs, coverage-merge logs, and the root regression log into `phase5_closure_evidence.zip`.
+This verifies and packages the 444 run transcripts, all positive/negative/combined reports and UCDBs, coverage-merge logs, and the root regression log into `phase5_closure_evidence.zip`. Each report is measured again from the copy that actually goes into the archive — same floors, same 10-type requirement, same three-unhit-bin cap on the combined report — so a stale or partial merge cannot be packaged purely because the file exists.
 
 ## Acceptance criteria
 

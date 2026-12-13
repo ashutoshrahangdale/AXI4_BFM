@@ -124,6 +124,10 @@ function Assert-CoveragePercent {
         negative merges every run, and a flat 50 would not have noticed a
         positive merge losing half the design; that is why the caller passes
         the floor rather than relying on one default.
+
+        The numbers above live in $AxiCoverageFloors in axi_matrix.ps1. Callers
+        read that table rather than passing a literal, so the runner and the
+        Phase 5 auditor cannot drift apart.
     #>
     param(
         [Parameter(Mandatory = $true)][string]$ReportPath,
@@ -157,5 +161,99 @@ function Assert-CleanCoverageLog {
     $content = Get-Content -LiteralPath $Path -Raw
     if ($content -match $AxiCoverageErrorPattern) {
         throw "Coverage merge/report error detected in $Path"
+    }
+}
+
+
+
+function Get-CoverageBinCounts {
+    <#
+    .SYNOPSIS
+        Sum the per-covergroup-type covered/total bin counts in a vcover report.
+    .DESCRIPTION
+        A vcover report prints the type table twice: once under the per-instance
+        detail and again under "COVERGROUP COVERAGE:". Each type contributes one
+        " TYPE <path>" row followed by its numbers and a "covered/total bins:"
+        row, so the same types appear twice and summing every match would
+        double-count.
+
+        Wide type names wrap: /axi_vip_pkg/axi_master_driver__1/ingress_queue is
+        long enough that Questa prints the percentage, goal and status on the
+        following line instead of the same one. Matching only the single-line
+        form silently drops that type and every bin it carries, which understates
+        both the type count and the covered-bin total. Read the next two lines and
+        take the percentage and the bin count from whichever carries them.
+
+        A type that reports different bins in its two tables is an internally
+        inconsistent report, so it fails rather than being silently averaged.
+        A type row immediately followed by another type row has no numbers at
+        all and also fails.
+
+        The percentage is truncated, not rounded, to match Questa's report: a
+        ratio of 369/397 prints as 92.94, and rounding would claim 92.95.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ReportPath
+    )
+    Require-File -Path $ReportPath -Context 'coverage report'
+    $lines = @(Get-Content -LiteralPath $ReportPath)
+    $names = New-Object System.Collections.Generic.List[string]
+    $covered = New-Object System.Collections.Generic.List[int]
+    $totals = New-Object System.Collections.Generic.List[int]
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch '^\s*TYPE\s+(\S+)') { continue }
+        $name = $Matches[1]
+        $binCovered = -1
+        $binTotal = -1
+        $limit = $i + 2
+        if ($limit -ge $lines.Count) { $limit = $lines.Count - 1 }
+        for ($j = $i + 1; $j -le $limit; $j++) {
+            if ($lines[$j] -match '^\s*TYPE\s') { break }
+            if ($lines[$j] -match 'covered/total bins:\s*(\d+)\s+(\d+)') {
+                $binCovered = [int]$Matches[1]
+                $binTotal = [int]$Matches[2]
+                break
+            }
+        }
+        if ($binCovered -lt 0) {
+            throw "Coverage type row has no bin count within two lines: $name in $ReportPath"
+        }
+        $existing = $names.IndexOf($name)
+        if ($existing -ge 0) {
+            if ($covered[$existing] -ne $binCovered -or $totals[$existing] -ne $binTotal) {
+                throw ("Coverage report disagrees with itself on {0}: {1}/{2} then {3}/{4} in {5}" -f
+                    $name, $covered[$existing], $totals[$existing], $binCovered, $binTotal, $ReportPath)
+            }
+            continue
+        }
+        $names.Add($name)
+        $covered.Add($binCovered)
+        $totals.Add($binTotal)
+    }
+    if ($names.Count -eq 0) {
+        throw "Coverage report has no per-type covergroup rows: $ReportPath"
+    }
+    $sumCovered = 0
+    $sumTotal = 0
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $sumCovered += $covered[$i]
+        $sumTotal += $totals[$i]
+    }
+    if ($sumTotal -le 0) {
+        throw "Coverage report has zero total covergroup bins: $ReportPath"
+    }
+    # Truncate to two decimal places the way Questa does.
+    $binPercent = [math]::Floor((100.0 * $sumCovered / $sumTotal) * 100.0) / 100.0
+    $shortNames = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $shortNames.Add($names[$i].Substring($names[$i].LastIndexOf('/') + 1))
+    }
+    return [pscustomobject]@{
+        Types       = $shortNames.ToArray()
+        TypeCount   = $names.Count
+        CoveredBins = $sumCovered
+        TotalBins   = $sumTotal
+        UnhitBins   = ($sumTotal - $sumCovered)
+        BinPercent  = $binPercent
     }
 }
